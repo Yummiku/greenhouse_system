@@ -77,6 +77,27 @@ bool parseIngestResponse(const QByteArray& body, IngestResponse* response,
         // 没有拒收项时，服务端可能省略字段或写 null；两者都按“空数组”处理更稳妥。
         return true;
     }
+    // The week13 server keeps rejected as a count, with individual reasons in items.
+    if (rejectedValue.isDouble()) {
+        const int expected = rejectedValue.toInt(-1);
+        if (expected < 0 || rejectedValue.toDouble() != expected) {
+            *kind = ErrorKind::ProtocolError;
+            *message = QStringLiteral("Invalid rejected count");
+            return false;
+        }
+        for (const QJsonValue& value : data.value(QStringLiteral("items")).toArray()) {
+            const auto item = value.toObject();
+            if (item.value(QStringLiteral("ingest_status")).toString() == QStringLiteral("rejected")) {
+                response->rejected.append({item.value(QStringLiteral("sample_key")).toString(), item.value(QStringLiteral("reason")).toString()});
+            }
+        }
+        if (response->rejected.size() != expected) {
+            *kind = ErrorKind::ProtocolError;
+            *message = QStringLiteral("Rejected count and items mismatch");
+            return false;
+        }
+        return true;
+    }
     if (!rejectedValue.isArray()) {
         *kind = ErrorKind::ProtocolError;
         *message = QStringLiteral("响应 data.rejected 不是数组");
