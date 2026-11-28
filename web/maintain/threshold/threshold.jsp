@@ -97,6 +97,3 @@ String thresholdToken = CsrfGuard.token(session);
 <%@ include file="/home/frame/frame_javascript.jsp" %>
 <script src="<%= request.getContextPath() %>/maintain/threshold/threshold.js"></script>
 </body></html>
-
-
-

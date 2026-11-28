@@ -1,0 +1,74 @@
+2026-11-28 主机主项目分支合并与部署说明
+
+一、版本与范围
+项目：农业大棚/greenhouse_system/greenhouse_system，当前分支main。
+第一阶段：092ef34现有版本已上传GitHub main。本地回退标签checkpoint/pre-branch-integration-20261128指向该版本。
+第二阶段：五个远程功能分支已依次并入本地main，合并后版本暂未上传。
+cae47cb 大棚旧分支9a976a6：四个冲突保留当前新版SQL、Servlet及大棚页面，避免退回第12周。
+5cf4d40 阈值5e51e0d：新增阈值表、页面、后台和XML映射。
+187e24a 环境a7907e2：采样、上传、Qt、环境驾驶舱；保留小程序大棚与采集上传精确放行。
+8d02b58 报警dfb48a1：报警任务、事件、重试、PC页面、小程序只读和测试。
+47dec36 应用李提供的Qt修补：引用用点访问，拒收数量与items回执兼容。
+de26bb6 日志05f95d2：登录和操作日志、公共日志方法、个人与集成驾驶舱；保留当前顶部账户菜单、消息徽标、绿色主题和图标。
+本次没有同步主机test工程，没有操作虚拟机或任何实际MySQL库。
+
+二、SQL完整文件名（不要只按数字认文件）
+你的权限申请：sql/61_permission_requests.sql + sql/62_permission_request_menu.sql。
+肖的日志：sql/61_login_log.sql + sql/62_operation_log.sql + sql/63_log_menu.sql。
+这两组61/62用途不同、表名不同，均需按实际模块部署，不能互相代替。
+
+以下是已有用户、大棚、消息基础库的增量顺序；已经执行且结构一致的脚本无需为本轮重跑。
+1. 潘的新字段：主库执行sql/18_greenhouse_w13.sql；test库使用sql/18_greenhouse_w13_test.sql。
+2. 环境：sql/21_environment_sample.sql。
+3. 阈值：sql/31_threshold_rule.sql，再sql/32_threshold_menu.sql。
+4. 报警：sql/33_alarm_event.sql、sql/34_alarm_mobile.sql、integration/alarm/36_alarm_menu.sql。
+5. 权限：sql/61_permission_requests.sql、sql/62_permission_request_menu.sql。
+6. 日志：sql/61_login_log.sql、sql/62_operation_log.sql、sql/63_log_menu.sql。
+7. 驾驶舱菜单：sql/64_module_dashboard_menu.sql，补大棚和环境驾驶舱入口；集成驾驶舱仍仅系统管理员可见。
+8. 可选演示：sql/22_environment_demo_seed.sql，不代表真实硬件数据，不因本轮合并自动执行。
+前置：已有09用户升级、11大棚、14扩展、16设备动作、51消息表及对应菜单。
+
+执行前在Navicat选择实际目标库并SELECT DATABASE()核对，同时检查脚本的USE：
+18、21、22、61_login_log、62_operation_log、63_log_menu等脚本含USE greenhouse_system，test执行必须明确改成greenhouse_system_test。
+带_test后缀的18/19脚本已经指定test。31/32/33/34/36、权限61/62及新增64按当前选择的库执行。
+不要重跑01，不清表，不重建旧业务表。CREATE TABLE IF NOT EXISTS不会自动修正不一致的旧表字段，旧表结构与交付不一致时先做字段核对，不删除重建。
+
+三、微信兼容只选一份方案
+潘的sql/19_mini_auth_compatibility.sql（或test版）与李的integration/alarm/35_wechat_compat.sql功能重叠。
+仅在实际认证使用week08_*但库里只有wechat_*、且列结构相符时，选一份兼容视图脚本执行；不要盲目建立第二套账号体系。
+PC登录不需要微信AppID/AppSecret。采集上传单独配置本机collectorKey，不使用用户登录密码。
+所有私有配置保留在本机greenhouse.local.properties；更新代码不要覆盖它。
+
+四、启动与访问
+先停止Tomcat、备份数据库、执行目标库所需增量SQL、重新构建war exploded，再启动并重新登录。
+报警Listener在启动时检查21/31/33等依赖；先启动后补表需重启，NOT_READY不表示报警可用。
+项目上下文从部署读取：主项目通常/greenhouse_system，验收副本/greenhouse_system_test。
+/maintain/environment/environment.jsp 环境采样
+/maintain/threshold/threshold.jsp 阈值规则
+/maintain/alarm/index.jsp 报警事件
+/maintain/alarm/dashboard.jsp 报警驾驶舱
+/maintain/log/login_log.jsp 登录日志
+/maintain/log/operation_log.jsp 操作日志
+/maintain/dashboard/my_dashboard.jsp 肖的个人驾驶舱
+/maintain/dashboard/integration.jsp 系统管理员集成驾驶舱
+/maintain/dashboard/environment/dashboard.jsp 环境驾驶舱
+/maintain/greenhouse/dashboard.jsp 大棚驾驶舱
+/maintain/permission/index.jsp 权限申请
+/maintain/permission/review.jsp 权限审批
+/maintain/permission/dashboard.jsp 账号与申请驾驶舱
+/maintain/user/profile.jsp 个人中心
+
+五、已经检查与尚未验收
+本轮：69个应用Java及测试共同编译通过；22份涉及的业务JSP经Jasper编译0错误。
+用户58、权限54、个人中心72项H2/模拟HTTP断言通过；报警协议21项、小程序报警客户端10项模拟检查通过。
+日志合并后的回归强制使用临时配置和不可用的本地端口，避免触碰实际库；因此日志真实成功落库不在本轮通过范围。
+Qt兼容补丁已应用，未安装Qt6环境，没有编译Qt或真实上传通过记录。
+AlarmEngineIntegrationCheck需要独立MySQL检查库，本轮未运行；完整采样→报警、MySQL迁移、三角色页面、跨页打印与导出、微信实登仍需在test验收。
+所有分支代码已合入，不等于各人本周全部目标都已完成。
+
+六、保留的待联调事项
+1. 肖的集成驾驶舱仍将大棚/环境/报警/待办显示待接入；不会因为文件合并就自动汇总所有模块。
+2. 公共OperationLogger已随肖分支接入用户管理和个人消息；其他模块仍应逐个接入，未宣称全系统操作日志覆盖。
+3. 潘的小程序以凭据时间严格晚于账号更新时间判断失效，同秒登录、普通资料更新后的失效规则仍待统一；报警小程序使用认证版本快照，两个入口都需实际复测。
+4. 采集回执alarm_ready主要反映类是否存在，真实处理器状态还需GET /api/alarms?action=status核对；表未准备不可写成已接通。
+5. 未发现包的本周新远程分支，保留原待办实现，不凭空补公告或宣称已交付。
