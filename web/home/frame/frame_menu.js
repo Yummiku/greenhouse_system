@@ -143,6 +143,10 @@ jQuery(function ($) {
         if (count === 0) {
             showError("当前角色没有可显示的菜单");
         }
+        // Menu arrives after Layout.init: update the existing scrollbar for its real height.
+        if (menu.attr("data-initialized") === "1") {
+            menu.slimScroll({ scrollTo: "0px", animate: false });
+        }
     }
 
     function showError(message) {

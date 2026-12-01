@@ -17,12 +17,16 @@
 <script src="<%= request.getContextPath() %>/assets/global/plugins/uniform/jquery.uniform.min.js" type="text/javascript"></script>
 <script src="<%= request.getContextPath() %>/assets/global/plugins/bootstrap-switch/js/bootstrap-switch.min.js" type="text/javascript"></script>
 <!-- END CORE PLUGINS -->
-<script src="<%= request.getContextPath() %>/assets/global/scripts/metronic.js" type="text/javascript"></script>
+<script src="<%= request.getContextPath() %>/assets/global/scripts/metronic.js?v=20261129-sidebar" type="text/javascript"></script>
 <script src="<%= request.getContextPath() %>/assets/admin/layout/scripts/layout.js" type="text/javascript"></script>
 <script src="<%= request.getContextPath() %>/assets/admin/layout/scripts/quick-sidebar.js" type="text/javascript"></script>
 <script src="<%= request.getContextPath() %>/assets/admin/layout/scripts/demo.js" type="text/javascript"></script>
 <script>
     jQuery(document).ready(function() {
+        // Enable Metronic's fixed, independently scrollable sidebar on business pages.
+        if (document.getElementById("role_sidebar_menu")) {
+            document.body.classList.add("page-sidebar-fixed");
+        }
         // initiate layout and plugins
         Metronic.init(); // init metronic core components
         Layout.init(); // init current layout

@@ -8,6 +8,11 @@
             class="page-sidebar-menu"
             data-context="<%= request.getContextPath() %>"
             data-keep-expanded="false"
+            data-allow-page-scroll="0"
+            data-always-visible="1"
+            data-rail-visible="1"
+            data-handle-color="#adc8b8"
+            data-rail-color="#20382f"
             data-auto-scroll="true"
             data-slide-speed="200">
 

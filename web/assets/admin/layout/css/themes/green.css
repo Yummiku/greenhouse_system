@@ -925,6 +925,29 @@ body {
 }
 
 
+/* The sidebar uses Metronic's existing fixed-sidebar and slimScroll components. */
+@media screen and (min-width: 992px) {
+    .page-sidebar-fixed .page-sidebar > .slimScrollDiv {
+        overscroll-behavior-y: contain;
+    }
+    .page-sidebar-fixed .page-sidebar > .slimScrollDiv > .slimScrollBar {
+        width: 8px !important;
+        right: 2px !important;
+        opacity: .7 !important;
+        border-radius: 5px !important;
+        cursor: grab;
+    }
+    .page-sidebar-fixed .page-sidebar > .slimScrollDiv > .slimScrollBar:active {
+        cursor: grabbing;
+        opacity: 1 !important;
+    }
+    .page-sidebar-fixed .page-sidebar > .slimScrollDiv > .slimScrollRail {
+        width: 8px !important;
+        right: 2px !important;
+        opacity: .35 !important;
+    }
+}
+
 /* Green component palette: buttons, tables, statistics and login. */
 @media screen {
     :root {
