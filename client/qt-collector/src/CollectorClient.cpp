@@ -72,14 +72,35 @@ bool parseIngestResponse(const QByteArray& body, IngestResponse* response,
     response->accepted = data.value(QStringLiteral("accepted")).toInt();
     response->duplicated = data.value(QStringLiteral("duplicated")).toInt();
 
+    // 逐条回执：第13周起服务端返回 data.items（含 ingest_status 与 reason），rejected 只作计数；
+    // 旧版服务端返回的是 rejected 数组。两种格式都要能读，否则“已入库却被判成服务端拒绝”。
+    const QJsonValue itemsValue = data.value(QStringLiteral("items"));
+    if (itemsValue.isArray()) {
+        for (const QJsonValue& item : itemsValue.toArray()) {
+            if (!item.isObject()) {
+                continue;
+            }
+            const QJsonObject itemObject = item.toObject();
+            if (itemObject.value(QStringLiteral("ingest_status")).toString()
+                != QStringLiteral("rejected")) {
+                continue;
+            }
+            Rejection rejection;
+            rejection.sampleKey = itemObject.value(QStringLiteral("sample_key")).toString();
+            rejection.reason = itemObject.value(QStringLiteral("reason")).toString();
+            response->rejected.append(rejection);
+        }
+        return true;
+    }
+
     const QJsonValue rejectedValue = data.value(QStringLiteral("rejected"));
-    if (rejectedValue.isUndefined() || rejectedValue.isNull()) {
-        // 没有拒收项时，服务端可能省略字段或写 null；两者都按“空数组”处理更稳妥。
+    if (rejectedValue.isUndefined() || rejectedValue.isNull() || rejectedValue.isDouble()) {
+        // 计数形式或省略：没有逐条拒收明细，不属于协议错误。
         return true;
     }
     if (!rejectedValue.isArray()) {
         *kind = ErrorKind::ProtocolError;
-        *message = QStringLiteral("响应 data.rejected 不是数组");
+        *message = QStringLiteral("响应 data.rejected 格式无法识别");
         return false;
     }
 
