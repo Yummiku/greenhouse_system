@@ -314,3 +314,33 @@ web/maintain/message/message_inbox.js
 菜单、消息徽标、资料表单和请求事件23项模拟DOM/API检查通过。未连接真实MySQL，未完成虚拟机Tomcat浏览器验收。
 建议在验收副本用测试账号验证：三角色入口、本人资料保存、旧密码错误/新密码不一致、改密后重新登录、
 篡改id/role_id/status和缺少令牌被拒绝、未读消息变动、点击最近消息详情，以及原用户管理与大棚菜单。
+
+第13周 工作管理交接（包屹恒）
+
+数据库：在个人测试库或组长指定验收库先确认已有基础表、09号账号升级和11号大棚档案，
+再依次执行 71_work_tasks.sql、72_work_notices.sql。脚本跟随当前选择的库。
+已有库保留 project_todo 和原接口，新业务使用 greenhouse_work_task 等新表。
+旧记录可通过原路径查阅，缺接收人的旧记录不会混入新业务的权限范围或驾驶舱统计。
+
+电脑端入口为工作管理下的待办事项、通知公告和待办与公告驾驶舱。
+待办验收：manager 分派给 worker，另一个普通账号列表、详情及写操作均无权。
+worker 填写进度后开始、完成，重复提交或跳过开始处理被拒绝。
+公告验收：管理员保存草稿、发布、撤回，普通账号在对应阶段只能看到已发布版本。
+同一筛选条件下核对统计、列表、打印及 CSV。
+
+驾驶舱交接：GET /api/work-tasks?action=dashboard 使用平台 Session。
+可传 date_from/date_to（YYYY-MM-DD，含两端日期），默认上海时区最近七个自然日。
+返回 result_code、result_msg、data。data 的 total、pending、in_progress、completed、overdue
+均为权限范围内按创建日期选出的待办数量，逾期只计未完成且已过截止时间的任务。
+completion_rate 是百分数，零条待办为 null。announcement_total 是当前权限可见公告数量，
+不按待办创建日期筛选。feedback 为未接入。updated_at 带时区，页面每30秒按已应用条件刷新。
+未登录返回401，日期错误返回400，数据库异常返回500，页面保留上次成功数据。
+
+小程序选择只读公告：从大棚页进入，应先用已有微信认证及本人绑定。
+GET /api/mini/work-notices 支持 action=list 与 action=detail，带 X-Week08-Token。
+列表可传 keyword、date_from、date_to、page，详情传 id。每页10条，仅返回已发布公告。
+LoginFilter 中为该精确路径追加一行兼容，合并时由组长协调。移动端本人待办留作后续。
+
+建议反馈接口草案：本人提交标题和正文，后台记录提交人、提交时间和待处理状态。
+本人只查自己提交记录；处理管理员按权限查看并回复，写入处理人、处理时间、回复正文及已处理状态。
+后续接口包含本人列表、本人详情、提交和管理员处理，均由后台验证当前身份及数据范围。
