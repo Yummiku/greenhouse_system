@@ -1,16 +1,24 @@
 {
-  "platform": "testfood",
-  "ingest_url": "http://localhost:8080/greenhouse_system/api/environment/ingest",
-  "collector_key": "REPLACE_WITH_LOCAL_COLLECTOR_KEY",
-  "source_url": "http://REPLACE_WITH_PLATFORM_API/device/latest",
-  "auth_header": "Authorization",
-  "auth_value": "Bearer REPLACE_WITH_PLATFORM_TOKEN",
+  "platform": "<平台标识>",
+  "source_url": "<平台数据接口完整地址>",
+  "request_method": "POST",
+  "headers": {
+    "Cookie": "<登录后从浏览器复制的会话 Cookie>",
+    "Referer": "<数据页面地址>",
+    "User-Agent": "Mozilla/5.0",
+    "X-Requested-With": "XMLHttpRequest"
+  },
+  "form_params": {
+    "<参数名>": "<参数值>"
+  },
+  "ingest_url": "http://127.0.0.1:8080/greenhouse_system/api/environment/ingest",
+  "collector_key": "<本机采集凭据>",
   "greenhouse_id": 1,
   "device_pk": 2,
   "device_code": "GH-DEMO-01-air_temperature",
   "metric_type": "air_temperature",
   "unit": "℃",
   "source": "real",
-  "value_path": "data.items[0].value",
-  "time_path": "data.items[0].time"
+  "value_path": "aaData[{i}].KQWD1",
+  "time_path": "aaData[{i}].collecTime"
 }

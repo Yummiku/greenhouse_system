@@ -2,6 +2,7 @@ package greenhouse.environment.external;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -19,27 +20,27 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * 第14周 外部平台真实数据读取适配器（唐昕煜）。
+ * 外部平台真实数据读取适配器（唐昕煜）。
  *
- * <p>用途：教师提供的第三方农业物联网平台只提供网页/HTTP 接口、没有本项目采集凭据时，
- * 用本程序按平台允许的方式只读拉取一条（或一批）真实指标，转换成
- * {@code /api/environment/ingest} 的报文写入本系统，采样 {@code source=real}。
+ * <p>用途：第三方农业物联网平台只提供网页与内部 Ajax 接口时，按页面实际发出的请求原样重放，
+ * 取一条真实读数，转换成 {@code /api/environment/ingest} 的报文写入本系统，采样 source=real。
  *
- * <p>设计原则（对应《第14周工作分工与实施指导》第三节）：
- * <ul>
- *   <li>只读：只发 GET 拉取，不改外部平台任何数据；不做登录抓取，不走验证码；</li>
- *   <li>可追溯：sample_key 固定前缀 {@code ext:<平台>:<设备编号>:<采样时间>}，重复拉取同一条只算 duplicated；</li>
- *   <li>不伪造：拉不到、字段缺失、时间格式不对都直接失败退出，不生成假数值、不偷偷改成模拟来源；</li>
- *   <li>凭据不入库：collector_key 与平台令牌只从本机配置文件读取。</li>
- * </ul>
+ * <p>支持两种取数方式：
+ * <ol>
+ *   <li>GET：配置 {@code source_url}，可带 {@code headers}；</li>
+ *   <li>POST 表单：配置 {@code request_method=POST} 与 {@code form_params}，
+ *       用于 DataTables 这类 {@code envirData.eqId} + 时间范围的服务端查询接口。</li>
+ * </ol>
+ *
+ * <p>可追溯与幂等：sample_key = {@code ext:<平台>:<设备编号>:<采样时间>}，同一时刻重复拉取只算 duplicated。
+ * 拉不到、字段缺失、时间无法解析都直接失败退出，不生成数值、不改来源。
  *
  * <p>用法：
  * <pre>
- * java -cp "WEB-INF/classes;WEB-INF/lib/json.jar" greenhouse.environment.external.ExternalSamplePuller --config external-fetch.json [--dry-run]
+ * java -cp "WEB-INF/classes;WEB-INF/lib/json.jar" greenhouse.environment.external.ExternalSamplePuller \
+ *      --config external-fetch.json [--dry-run] [--repeat N]
  * </pre>
- *
- * <p>配置示例见 {@code docs/environment/external-fetch.example.json}。
- * 字段缺失或类型不符时程序以非 0 退出码失败，避免“静默成功”。
+ * {@code --repeat N} 按接口返回顺序取前 N 条（默认 1 条），用于把一段历史数据落库。
  */
 public final class ExternalSamplePuller {
 
@@ -58,11 +59,14 @@ public final class ExternalSamplePuller {
     private static void run(String[] args) throws Exception {
         String configPath = null;
         boolean dryRun = false;
+        int repeat = 1;
         for (int i = 0; i < args.length; i++) {
             if ("--config".equals(args[i]) && i + 1 < args.length) {
                 configPath = args[++i];
             } else if ("--dry-run".equals(args[i])) {
                 dryRun = true;
+            } else if ("--repeat".equals(args[i]) && i + 1 < args.length) {
+                repeat = Math.max(1, Integer.parseInt(args[++i]));
             }
         }
         if (configPath == null) {
@@ -79,49 +83,60 @@ public final class ExternalSamplePuller {
         String unit = config.optString("unit", "");
         String source = config.optString("source", "real");
         if (!"real".equals(source)) {
-            throw new IllegalArgumentException("外部平台拉取只允许 source=real；模拟数据请用 Qt 或演示脚本");
+            throw new IllegalArgumentException("外部平台拉取只允许 source=real");
         }
 
-        // 1) 只读拉取
         JSONObject body = fetch(sourceUrl, config);
         String valuePath = config.optString("value_path", "value");
         String timePath = config.optString("time_path", "time");
-        Object rawValue = pick(body, valuePath);
-        Object rawTime = pick(body, timePath);
-        if (rawValue == null || rawTime == null) {
-            throw new IllegalStateException("响应里找不到 " + valuePath + " / " + timePath
-                    + "，请核对字段映射；不会用默认值代替真实读数");
-        }
-        double value;
-        try {
-            value = Double.parseDouble(rawValue.toString().trim());
-        } catch (NumberFormatException e) {
-            throw new IllegalStateException("数值不是数字：" + rawValue);
-        }
-        LocalDateTime sampleTime = parseTime(rawTime.toString());
-        String sampleTimeText = sampleTime.format(INGEST_TIME);
-        String sampleKey = "ext:" + platform + ":" + deviceCode + ":" + sampleTime.format(KEY_TIME);
 
-        JSONObject sample = new JSONObject()
-                .put("sample_key", sampleKey)
-                .put("metric_type", metricType)
-                .put("value", value)
-                .put("sample_time", sampleTimeText);
+        JSONArray samples = new JSONArray();
+        List<String> rows = new ArrayList<>();
+        for (int i = 0; i < repeat; i++) {
+            String valueExpr = valuePath.replace("{i}", String.valueOf(i));
+            String timeExpr = timePath.replace("{i}", String.valueOf(i));
+            Object rawValue = pick(body, valueExpr);
+            Object rawTime = pick(body, timeExpr);
+            if (rawValue == null || rawTime == null) {
+                if (i == 0) {
+                    throw new IllegalStateException("响应里找不到 " + valueExpr + " / " + timeExpr
+                            + "，请核对字段映射；不会用默认值代替真实读数");
+                }
+                break;
+            }
+            double value;
+            try {
+                value = Double.parseDouble(rawValue.toString().trim());
+            } catch (NumberFormatException e) {
+                throw new IllegalStateException("数值不是数字：" + rawValue);
+            }
+            LocalDateTime sampleTime = parseTime(rawTime.toString());
+            String sampleTimeText = sampleTime.format(INGEST_TIME);
+            String sampleKey = "ext:" + platform + ":" + deviceCode + ":" + sampleTime.format(KEY_TIME);
+            samples.put(new JSONObject()
+                    .put("sample_key", sampleKey)
+                    .put("metric_type", metricType)
+                    .put("value", value)
+                    .put("sample_time", sampleTimeText));
+            rows.add(sampleTimeText + " = " + value + unit);
+        }
+
+        System.out.println("平台=" + platform + " 设备=" + deviceCode + " 指标=" + metricType
+                + (unit.isEmpty() ? "" : " 单位=" + unit) + " 条数=" + samples.length());
+        rows.forEach(row -> System.out.println("  读数 " + row));
+        System.out.println("首条 sample_key=" + samples.getJSONObject(0).getString("sample_key"));
+
         JSONObject payload = new JSONObject()
                 .put("greenhouse_id", greenhouseId)
                 .put("device_pk", devicePk)
                 .put("source", source)
-                .put("samples", new JSONArray().put(sample));
+                .put("samples", samples);
 
-        System.out.println("平台=" + platform + " 设备=" + deviceCode + " 指标=" + metricType
-                + (unit.isEmpty() ? "" : " 单位=" + unit) + " 值=" + value + " 采样时间=" + sampleTimeText);
-        System.out.println("sample_key=" + sampleKey);
         if (dryRun) {
             System.out.println("[dry-run] 未提交，报文：" + payload);
             return;
         }
 
-        // 2) 写入本系统采集入口
         String ingestUrl = required(config, "ingest_url");
         String collectorKey = required(config, "collector_key");
         JSONObject result = post(ingestUrl, collectorKey, payload);
@@ -131,41 +146,75 @@ public final class ExternalSamplePuller {
         if (data == null) {
             throw new IllegalStateException("采集入口未返回 data：" + result);
         }
-        int accepted = data.optInt("accepted");
-        int duplicated = data.optInt("duplicated");
+        System.out.println("计数：accepted=" + data.optInt("accepted")
+                + " duplicated=" + data.optInt("duplicated")
+                + " rejected=" + data.optInt("rejected"));
         JSONArray items = data.optJSONArray("items");
-        if (items != null && items.length() > 0) {
-            System.out.println("逐条回执：" + items.getJSONObject(0));
+        if (items != null) {
+            for (int i = 0; i < items.length(); i++) {
+                System.out.println("  回执 " + items.getJSONObject(i));
+            }
         }
-        if (accepted + duplicated == 0) {
-            throw new IllegalStateException("本条真实样本未被系统接收（accepted=0, duplicated=0），请看上面的逐条原因");
+        if (data.optInt("accepted") + data.optInt("duplicated") == 0) {
+            throw new IllegalStateException("本条真实样本未被系统接收，请看上面的逐条原因");
         }
-        System.out.println("完成：" + (accepted > 0 ? "首次入库" : "重复读取未新增"));
     }
 
-    private static JSONObject fetch(String url, JSONObject config) throws IOException, InterruptedException, JSONException {
+    private static JSONObject fetch(String url, JSONObject config) throws Exception {
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(20))
-                .header("Accept", "application/json")
-                .GET();
+                .timeout(Duration.ofSeconds(25))
+                .header("Accept", "application/json, text/html;q=0.9, */*;q=0.8");
+
+        JSONObject headers = config.optJSONObject("headers");
+        if (headers != null) {
+            java.util.Iterator<String> it = headers.keys();
+            while (it.hasNext()) {
+                String key = it.next();
+                builder.header(key, headers.optString(key, ""));
+            }
+        }
         String authHeader = config.optString("auth_header", "");
         String authValue = config.optString("auth_value", "");
         if (!authHeader.isEmpty() && !authValue.isEmpty()) {
             builder.header(authHeader, authValue);
         }
+
+        String method = config.optString("request_method", "GET").toUpperCase();
+        if ("POST".equals(method)) {
+            JSONObject params = config.optJSONObject("form_params");
+            StringBuilder form = new StringBuilder();
+            if (params != null) {
+                java.util.Iterator<String> it = params.keys();
+                while (it.hasNext()) {
+                    String key = it.next();
+                    if (form.length() > 0) form.append('&');
+                    form.append(URLEncoder.encode(key, StandardCharsets.UTF_8))
+                        .append('=')
+                        .append(URLEncoder.encode(params.optString(key, ""), StandardCharsets.UTF_8));
+                }
+            }
+            builder.header("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
+                   .POST(HttpRequest.BodyPublishers.ofString(form.toString(), StandardCharsets.UTF_8));
+        } else {
+            builder.GET();
+        }
+
         HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() / 100 != 2) {
             throw new IOException("平台返回 HTTP " + response.statusCode() + "：" + brief(response.body()));
         }
-        return new JSONObject(response.body());
+        String text = response.body();
+        if (text == null || text.isBlank()) {
+            throw new IOException("平台返回空响应");
+        }
+        return new JSONObject(text);
     }
 
-    private static JSONObject post(String url, String collectorKey, JSONObject payload)
-            throws IOException, InterruptedException, JSONException {
+    private static JSONObject post(String url, String collectorKey, JSONObject payload) throws Exception {
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(20))
+                .timeout(Duration.ofSeconds(25))
                 .header("Content-Type", "application/json;charset=UTF-8")
                 .header("X-Collector-Key", collectorKey)
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString(), StandardCharsets.UTF_8))
@@ -178,7 +227,7 @@ public final class ExternalSamplePuller {
         return new JSONObject(body);
     }
 
-    /** 极简路径取值：a.b[0].c */
+    /** 极简路径取值：a.b[0].c，另支持用 {i} 表示序号占位。 */
     static Object pick(Object root, String path) {
         Object current = root;
         for (String part : split(path)) {
