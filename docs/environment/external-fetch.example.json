@@ -1,0 +1,16 @@
+{
+  "platform": "testfood",
+  "ingest_url": "http://localhost:8080/greenhouse_system/api/environment/ingest",
+  "collector_key": "REPLACE_WITH_LOCAL_COLLECTOR_KEY",
+  "source_url": "http://REPLACE_WITH_PLATFORM_API/device/latest",
+  "auth_header": "Authorization",
+  "auth_value": "Bearer REPLACE_WITH_PLATFORM_TOKEN",
+  "greenhouse_id": 1,
+  "device_pk": 2,
+  "device_code": "GH-DEMO-01-air_temperature",
+  "metric_type": "air_temperature",
+  "unit": "℃",
+  "source": "real",
+  "value_path": "data.items[0].value",
+  "time_path": "data.items[0].time"
+}
