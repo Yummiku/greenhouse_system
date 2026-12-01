@@ -44,7 +44,7 @@ QString metricTypeName(MetricType type)
 std::optional<MetricType> metricTypeFromName(const QString& name)
 {
     for (const MetricInfo& info : kMetricInfos) {
-        if (name == QString::fromUtf8(info->jsonName)) {
+        if (name == QString::fromUtf8(info.jsonName)) {
             return info.type;
         }
     }
