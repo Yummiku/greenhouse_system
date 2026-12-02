@@ -12,6 +12,20 @@ PowerShell 7中先手动运行（路径换成本人部署目录）：
 
 本人验证成功后，用Windows任务计划程序手动建立每10分钟一次的任务，使用有网络和文件访问权限的账号。不要并发启动多个相同配置目录的任务。脚本不会自动注册或修改现有任务。
 
-状态为AUTH_REQUIRED时由本人正常登录、输入验证码并更新cookie_file；下一次执行恢复。状态文件不包含凭据。NO_DATA只说明本次取数为空，不证明设备在线，也不证明平台数据新鲜。退出0只说明取数/入库过程完成，外部采样时间另行核查。
+状态为AUTH_REQUIRED时运行下面的验证码登录入口，或由本人浏览器正常登录后更新cookie_file；下一次执行恢复。状态文件不包含凭据。NO_DATA只说明本次取数为空，不证明设备在线，也不证明平台数据新鲜。退出0只说明取数/入库过程完成，外部采样时间另行核查。
+
+## 验证码登录入口
+
+ExternalSessionLogin现可代为获取验证码、提交登录、验证受保护的数据查询、写入cookie_file。使用同一个HttpClient和CookieManager完成全部请求；提交后的sessionid如有变化会保存更新后的值。人工只需输入图片内容，不必复制浏览器Cookie。登录失败、取消、网络错误或数据验证失败均保留旧Cookie，不自动反复试密码。此入口需人在终端运行；计划任务仍不等待验证码。
+
+先重新编译Java源码，复制示例中的login配置到本人已核实的external-fetch*.local.json。source_url、请求参数、rows_path及分页映射必须真实有效，登录成功后会只读查询验证，并不上传数据。示例login字段仅适用于testfood；其他平台必须另行核实。登录、验证码及数据URL必须同源。
+
+```powershell
+./login-testfood.ps1 -Config '<本机external-fetch-temperature.local.json>' -ClassesDirectory '<部署目录>/WEB-INF/classes' -JsonJar '<部署目录>/WEB-INF/lib/json.jar' -Java '<JDK17或以上>/bin/java.exe'
+```
+
+在正常终端里按提示输入平台账号、密码（不回显），查看自动打开的图片并输入验证码。如果终端没有交互Console，先在当前终端进程设置GH_TESTFOOD_USERNAME和GH_TESTFOOD_PASSWORD，再运行；勿写入共享脚本或配置。-NoOpen只输出临时图片路径供手动查看。图片在提交前或取消时删除；输入错误需重新运行获取新图。需要看图的机器应具备桌面环境。
+
+看到LOGIN_OK表示受保护的数据查询通过、Cookie文件已更新，下一轮pull-today.ps1读取新会话恢复采集。三份指标配置可指向同一个Cookie文件，无需各登录一次。只有AUTH_REQUIRED才运行此入口；网络或配置错误应按其原因处理。程序没有实现验证码自动识别，真实账号完整登录与实库联调仍需本人现场验收。
 
 只在已确认无验证码且具有正常程序登录方式时配置form_login；勿直接把testfood切到该模式。示例配置不会包含任何用户名、密码、Cookie或采集密钥。

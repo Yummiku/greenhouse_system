@@ -29,7 +29,7 @@ import org.json.JSONObject;
 public final class ExternalSamplePuller {
     private static final DateTimeFormatter INGEST_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter KEY_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-    private static class AuthRequired extends IOException { AuthRequired(String s) { super(s); } }
+    static class AuthRequired extends IOException { AuthRequired(String s) { super(s); } }
     private static class PartialRejected extends IOException { PartialRejected(String s) { super(s); } }
 
     public static void main(String[] args) {
@@ -157,7 +157,7 @@ public final class ExternalSamplePuller {
             if(actual==null || !expected.equals(actual.toString()))throw new AuthRequired("Login response did not match the configured success condition");
         } catch(org.json.JSONException e) { throw new AuthRequired("Login contract did not return expected JSON; check documentation/CAPTCHA"); }
     }
-    private static JSONObject fetch(HttpClient client,JSONObject config,Path base,boolean formLogin,JSONObject pagination,int page,int size) throws Exception {
+    static JSONObject fetch(HttpClient client,JSONObject config,Path base,boolean formLogin,JSONObject pagination,int page,int size) throws Exception {
         String url=required(config,"source_url");
         JSONObject params=new JSONObject(config.optJSONObject("form_params")==null?"{}":config.getJSONObject("form_params").toString());
         if(pagination!=null) { params.put(required(pagination,"start_param"),page*size);params.put(required(pagination,"length_param"),size); }

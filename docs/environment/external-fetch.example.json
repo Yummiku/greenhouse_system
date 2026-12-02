@@ -5,6 +5,17 @@
   "authentication_mode": "manual_cookie",
   "cookie_file": "platform-cookie.txt",
   "collector_key_file": "collector-key.txt",
+  "login": {
+    "page_url": "http://testfood.cn:203/agro_monitor/login.jsp",
+    "captcha_url": "http://testfood.cn:203/agro_monitor/common/jsp/code.jsp",
+    "url": "http://testfood.cn:203/agro_monitor/j_spring_security_check",
+    "username_field": "j_username",
+    "password_field": "j_password",
+    "captcha_field": "checkCode",
+    "captcha_length": 4,
+    "username_env": "GH_TESTFOOD_USERNAME",
+    "password_env": "GH_TESTFOOD_PASSWORD"
+  },
   "headers": {
     "Referer": "<实际数据页面地址>",
     "X-Requested-With": "XMLHttpRequest"
