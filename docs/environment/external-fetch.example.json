@@ -1,0 +1,35 @@
+{
+  "platform": "<实际平台标识>",
+  "source_url": "<实际数据请求地址>",
+  "request_method": "POST",
+  "authentication_mode": "manual_cookie",
+  "cookie_file": "platform-cookie.txt",
+  "collector_key_file": "collector-key.txt",
+  "headers": {
+    "Referer": "<实际数据页面地址>",
+    "X-Requested-With": "XMLHttpRequest"
+  },
+  "form_params": {
+    "envirData.eqId": "<外部设备ID>",
+    "<实际起始时间参数名>": "{window_start}",
+    "<实际结束时间参数名>": "{window_end}"
+  },
+  "lookback_days": 2,
+  "pagination": {
+    "start_param": "<实际分页起点参数名>",
+    "length_param": "<实际每页条数参数名>",
+    "size": 200,
+    "max_pages": 20
+  },
+  "ingest_url": "http://127.0.0.1:8080/greenhouse_system/api/environment/ingest",
+  "greenhouse_id": "<本系统实际大棚主键，改成JSON整数>",
+  "device_pk": "<实际绑定设备主键，改成JSON整数>",
+  "device_code": "<本系统实际设备编号>",
+  "metric_type": "air_temperature",
+  "unit": "℃",
+  "source": "real",
+  "value_path": "aaData[{i}].KQWD1",
+  "time_path": "aaData[{i}].collecTime",
+  "rows_path": "aaData",
+  "batch_size": 200
+}

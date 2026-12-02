@@ -172,7 +172,7 @@
             container.append(box);
         });
         if (data.server_time) {
-            show("最新值读取于 " + data.server_time + "；每2秒自动刷新，超过10秒未更新标记为过期。");
+            show("最新值读取于 " + data.server_time + "；每2秒读取本系统，数据陈旧阈值按来源配置，与外部同步周期不同。");
         }
     }
 

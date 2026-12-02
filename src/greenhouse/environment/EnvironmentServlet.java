@@ -167,7 +167,7 @@ public class EnvironmentServlet extends HttpServlet {
         if (dao.greenhouse(c, greenhouseId) == null) throw new IllegalArgumentException("大棚不存在");
         Integer devicePk = optionalInt(q, "device_pk");
         JSONArray cards = dao.latest(c, greenhouseId, devicePk);
-        // 每张卡片附上“距最后一次刷新多久”，>10 秒由前端标记过期；0 值仍是有效数据。
+        // 每张卡片附上“距最后一次刷新多久”，按来源阈值标记陈旧；0 值仍是有效数据。
         Timestamp now = new Timestamp(System.currentTimeMillis());
         for (int i = 0; i < cards.length(); i++) {
             JSONObject card = cards.getJSONObject(i);
@@ -177,7 +177,9 @@ public class EnvironmentServlet extends HttpServlet {
             long age = sampleTime == null ? -1
                     : Math.max(0, (now.getTime() - sampleTime.getTime()) / 1000);
             card.put("age_seconds", age);
-            card.put("stale", age < 0 || age > 10);
+            long staleSeconds = FreshnessPolicy.seconds(sample.optString("source", ""));
+            card.put("stale_after_seconds", staleSeconds);
+            card.put("stale", age < 0 || age > staleSeconds);
         }
         return new JSONObject()
                 .put("greenhouse_id", greenhouseId)
@@ -253,7 +255,9 @@ public class EnvironmentServlet extends HttpServlet {
                 long age = sampleTime == null ? -1
                         : Math.max(0, (now.getTime() - sampleTime.getTime()) / 1000);
                 card.put("age_seconds", age);
-                card.put("stale", age < 0 || age > 10);
+                long staleSeconds = FreshnessPolicy.seconds(sample.optString("source", ""));
+                card.put("stale_after_seconds", staleSeconds);
+                card.put("stale", age < 0 || age > staleSeconds);
             }
             break;
         }
