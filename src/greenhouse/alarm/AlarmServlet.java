@@ -54,7 +54,7 @@ public final class AlarmServlet extends HttpServlet {
                 if(role.equals("3")){reply(p,403,"仅管理员可查看判定任务",null);return;}
                 try(var c=open()){reply(p,200,"成功",rows(c,"SELECT sample_id,greenhouse_id,metric_type,sample_time,state,outcome,event_id,attempts,failures,next_retry_at,last_error_code,completed_at FROM alarm_sample_task WHERE state<>'done' ORDER BY next_retry_at,sample_id LIMIT 200"));return;}
             }
-            if(!Set.of("list","stats","detail","report","options").contains(action))throw new IllegalArgumentException("不支持的操作");
+            if(!Set.of("list","stats","detail","report","options","current").contains(action))throw new IllegalArgumentException("不支持的操作");
             reply(p,200,"成功",AlarmQueries.read(q,action));
         }catch(SecurityException e){reply(p,403,e.getMessage(),null);}
         catch(IllegalArgumentException e){reply(p,400,e.getMessage(),null);}

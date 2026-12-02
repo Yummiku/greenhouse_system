@@ -56,5 +56,5 @@
     }
     // A single request lock prevents overlapping timed/manual refreshes.
     if(dashboard){const today=new Date(),start=new Date(today);start.setDate(start.getDate()-6);const fmt=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');form.elements.start.value=fmt(start);form.elements.end.value=fmt(today);setInterval(()=>{if(!document.hidden)load(false);},30000);}
-    applied=selection();controls();options().then(()=>load());
+    applied=selection();controls();options().then(async()=>{await load();const eventId=new URLSearchParams(location.search).get("eventId");if(!dashboard&&eventId&&/^[1-9][0-9]*$/.test(eventId))await openEvent(eventId,"detail");});
 })();
