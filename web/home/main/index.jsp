@@ -65,6 +65,9 @@
                         </div>
 
                         <div class="portlet-body">
+                            <a class="btn blue" href="<%= request.getContextPath() %>/maintain/twin/index.jsp">
+                                <i class="fa fa-cubes"></i> 数字孪生园区
+                            </a>
                             <a class="btn default" href="<%= request.getContextPath() %>/maintain/user/index.jsp">用户信息</a>
                             <a class="btn green"
                                href="<%= request.getContextPath() %>/maintain/greenhouse/index.jsp">

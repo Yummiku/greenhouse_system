@@ -1,0 +1,50 @@
+<%@ page pageEncoding="UTF-8" %>
+<main id="twin-app" class="twin-app">
+  <header class="twin-header">
+    <a id="system-home" class="brand" href="../../home/main/index.jsp"><span class="brand-mark">◈</span><span>农业大棚系统<small>GREENHOUSE DIGITAL TWIN</small></span></a>
+    <div class="screen-title"><h1>数字孪生园区</h1><p>从一座园区，到每一次环境变化</p></div>
+    <div class="header-actions"><span id="mode-badge" class="tag">业务数据</span><button id="refresh-data" type="button">刷新数据</button><a id="exit-twin" href="../../home/main/index.jsp">返回系统 ↗</a></div>
+  </header>
+  <div class="twin-notice" id="twin-notice" role="status" aria-live="polite">正在读取大棚档案与设备绑定……</div>
+  <div class="twin-workspace">
+    <aside class="panel directory"><div class="panel-heading"><span class="eyebrow">EXPLORER</span><h2>园区导航 <span id="greenhouse-count">—</span></h2></div>
+      <button type="button" id="park-home" class="park-button selected">⌂　园区全景 <span>返回总览</span></button>
+      <label class="search-label" for="greenhouse-search">查找大棚</label><input id="greenhouse-search" type="search" placeholder="名称或编号" autocomplete="off">
+      <div id="greenhouse-list" class="greenhouse-list" aria-label="大棚目录"></div>
+      <div class="directory-footer"><span class="small-dot"></span> 按档案展示，不推断设备在线状态<p>场景位置为示意排布，非测绘地图。</p></div>
+    </aside>
+    <section class="scene-panel" aria-label="可交互园区场景">
+      <div class="scene-top"><div><span class="eyebrow" id="scene-kicker">CAMPUS OVERVIEW</span><h2 id="scene-title">大棚全景</h2><p id="scene-subtitle">拖动探索园区，点击大棚进入内部</p></div><span class="tag scene-tag">2.5D 场景</span></div>
+      <div id="scene-viewport" class="scene-viewport" tabindex="0" aria-label="拖动平移，滚轮缩放。也可使用目录选择大棚，方向键移动，加减键缩放。">
+        <svg id="twin-scene" viewBox="0 0 1400 900" role="img" aria-label="农业园区场景"><defs>
+          <linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#12424c"/><stop offset="1" stop-color="#0b283b"/></linearGradient>
+          <linearGradient id="glass" x1="0" y1="0" x2="0.3" y2="1"><stop stop-color="#a2f5ec" stop-opacity=".64"/><stop offset="1" stop-color="#1f9fb0" stop-opacity=".12"/></linearGradient>
+          <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#62d8de" stop-opacity=".3"/><stop offset="1" stop-color="#176783" stop-opacity=".35"/></linearGradient>
+          <linearGradient id="plot"><stop stop-color="#2e7d68"/><stop offset="1" stop-color="#184e58"/></linearGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter>
+        </defs><g id="scene-camera"></g></svg>
+        <div id="scene-empty" class="scene-empty" hidden><h3>还没有可展示的大棚</h3><p>添加大棚档案后即可在这里浏览。</p><button type="button" id="retry-context">重新读取</button></div>
+      </div>
+      <div class="scene-toolbar"><span id="scene-guide">拖动平移 · 滚轮缩放 · 点击进入</span><div><button type="button" id="zoom-out" aria-label="缩小">−</button><output id="zoom-level">100%</output><button type="button" id="zoom-in" aria-label="放大">＋</button><button type="button" id="reset-view">恢复视角</button><button type="button" id="fullscreen">全屏</button></div></div>
+      <div class="scene-bottom"><span><i class="legend-chip"></i> 大棚档案</span><span><i class="legend-chip device"></i> 指标示意点</span><span id="scene-footnote">点击指标查看趋势与来源</span></div>
+    </section>
+    <aside class="panel telemetry"><div class="panel-heading"><span class="eyebrow">ENVIRONMENT</span><h2 id="telemetry-title">环境感知</h2><p id="telemetry-subtitle">选择一座大棚，查看它的环境数据。</p></div>
+      <div class="overview-stats"><div><strong id="bound-count">—</strong><span>绑定设备</span></div><div><strong id="metric-count">—</strong><span>有值指标 / <span id="metric-total">—</span></span></div></div>
+      <div id="metric-cards" class="metric-cards"></div>
+      <p id="read-time" class="read-time">等待选择大棚</p><p class="scope-note">数值来自本系统已保存采样。实采、人工、模拟分别标注；数据陈旧不等于设备离线。</p>
+      <a id="environment-link" class="module-link" href="../environment/environment.jsp">进入环境监测　↗</a>
+    </aside>
+  </div>
+  <footer class="twin-footer"><span>数字孪生展示初版 <b>01</b></span><span id="mapping-note">大棚、设备和指标来自后台；棚体、作物及位置为通用示意，非实际测绘。</span></footer>
+  <section id="metric-drawer" class="metric-drawer" role="dialog" aria-modal="true" aria-labelledby="detail-title" hidden>
+    <div class="drawer-header"><div><span class="eyebrow">METRIC INSIGHT</span><h2 id="detail-title">指标详情</h2><p id="detail-greenhouse"></p></div><button type="button" id="close-detail" aria-label="关闭指标详情">×</button></div>
+    <p id="detail-message" role="status" aria-live="polite"></p>
+    <div class="detail-value"><span id="detail-value">—</span><small id="detail-unit"></small><span id="detail-source" class="tag">未接入</span></div>
+    <dl id="sample-meta" class="sample-meta"></dl>
+    <div class="trend-heading"><h3>历史趋势</h3><label>时间范围 <select id="detail-days"><option value="1">最近1天</option><option value="7" selected>最近7天</option><option value="30">最近30天</option></select></label></div>
+    <div id="detail-chart" class="detail-chart"></div><p id="trend-caption" class="scope-note"></p>
+    <div id="detail-stats" class="detail-stats"></div>
+    <div class="detail-note"><h3>报警与数据来源</h3><p>本页尚未接入阈值及报警状态接口，不依据示意颜色判断正常或报警。外部设备映射须在采集交接中确认，实采标签不表示传感器物理安装在此虚拟大棚。</p><a id="alarm-link" href="../alarm/index.jsp">查看报警模块 ↗</a></div>
+  </section>
+  <div id="drawer-scrim" class="drawer-scrim" hidden></div>
+</main>

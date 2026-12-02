@@ -9,6 +9,7 @@ jQuery(function ($) {
 
     // 使用模板已有的 Font Awesome 4.3；按页面匹配，不依赖各数据库的菜单编号。
     var iconsByPath = {
+        "/maintain/twin/index.jsp": "fa-cubes",
         "/maintain/todo/todo_crud.jsp": "fa-tasks",
         "/maintain/todo/todo_dashboard.jsp": "fa-bar-chart",
         "/maintain/environment/environment.jsp": "fa-tachometer",
