@@ -1,0 +1,222 @@
+/* ============================================================
+   蓝色科技风展示规范（v1，2026-12-01，肖泽亮）
+   适用：驾驶舱、数字孪生等“展示页”。普通业务页继续用绿色主题。
+   生效范围：仅 <body class="tech-scope ..."> 的页面，不动全站表单、
+   公共菜单、侧栏和页头。各模块负责人按本文件类名使用，不各自引入
+   冲突样式；公共菜单与全局样式由戴锦晨统一集成。
+   ============================================================ */
+
+.tech-scope {
+  /* 背景：深海军蓝到深青的斜向渐变，避免纯黑显得生硬 */
+  background: #04101f;
+  background-image: linear-gradient(160deg, #051527 0%, #082242 45%, #06283a 100%);
+  background-attachment: fixed;
+  color: #e6f1ff;
+}
+
+/* 内容区透出背景，页头/侧栏保持原样 */
+.tech-scope .page-content {
+  background: transparent;
+}
+
+.tech-scope .page-content h1,
+.tech-scope .page-content h2,
+.tech-scope .page-content h3,
+.tech-scope .page-content h4 {
+  color: #e6f1ff;
+}
+
+.tech-scope .page-content .text-muted,
+.tech-scope .page-content .muted,
+.tech-scope .page-content small {
+  color: #8fb3d9 !important;
+}
+
+/* ---------- 面板 ---------- */
+.tech-scope .portlet.light {
+  background: rgba(9, 32, 58, 0.72);
+  border: 1px solid rgba(86, 180, 255, 0.28);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(79, 209, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: #e6f1ff;
+}
+.tech-scope .portlet.light > .portlet-title {
+  border-bottom: 1px solid rgba(86, 180, 255, 0.18);
+  padding-bottom: 8px;
+}
+.tech-scope .portlet.light > .portlet-title > .caption,
+.tech-scope .portlet.light > .portlet-title > .caption > .caption-subject {
+  color: #e6f1ff;
+}
+.tech-scope .portlet.light > .portlet-title > .caption > .caption-helper {
+  color: #8fb3d9;
+}
+.tech-scope .portlet.light > .portlet-title > .caption > i {
+  color: #4fd1ff;
+}
+
+/* ---------- 指标卡 ---------- */
+.tech-scope .tech-card {
+  position: relative;
+  padding: 14px 16px;
+  background: rgba(9, 32, 58, 0.78);
+  border: 1px solid rgba(86, 180, 255, 0.3);
+  border-left: 3px solid #4fd1ff;
+  border-radius: 6px;
+  min-height: 92px;
+}
+.tech-scope .tech-card.is-alarm { border-left-color: #ff6b6b; }
+.tech-scope .tech-card.is-warn { border-left-color: #ffb020; }
+.tech-scope .tech-card.is-ok { border-left-color: #31d0aa; }
+.tech-scope .tech-card.is-empty { border-left-color: #94a3b8; border-left-style: dashed; }
+.tech-scope .tech-card.is-empty .tech-card-value { color: #94a3b8; font-size: 20px; }
+.tech-scope .tech-card-label {
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  color: #8fb3d9;
+  margin-bottom: 6px;
+}
+.tech-scope .tech-card-value {
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #4fd1ff;
+  font-variant-numeric: tabular-nums;
+}
+.tech-scope .tech-card-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #8fb3d9;
+}
+/* 兼容既有驾驶舱的数值类名 */
+.tech-scope .dash-num {
+  font-size: 26px;
+  font-weight: 600;
+  color: #4fd1ff;
+}
+.tech-scope .dash-note { font-size: 12px; color: #8fb3d9; }
+
+/* ---------- 横向条形图 ---------- */
+.tech-scope .tech-bar,
+.tech-scope .dash-bar {
+  background: rgba(79, 209, 255, 0.12);
+  height: 16px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.tech-scope .tech-bar > span,
+.tech-scope .dash-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #2b8fd6, #4fd1ff);
+}
+.tech-scope .tech-bar.is-danger > span,
+.tech-scope .dash-bar.fail > span {
+  background: linear-gradient(90deg, #d9534f, #ff6b6b);
+}
+.tech-scope .tech-bar.is-warn > span { background: linear-gradient(90deg, #d78b00, #ffb020); }
+.tech-scope .tech-bar-wrap,
+.tech-scope .dash-bar-wrap { margin-bottom: 8px; font-size: 12px; }
+
+/* ---------- 状态标记 ---------- */
+.tech-scope .tech-status {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 18px;
+  border: 1px solid transparent;
+}
+.tech-scope .tech-status.is-ok { color: #31d0aa; border-color: rgba(49, 208, 170, 0.45); }
+.tech-scope .tech-status.is-warn { color: #ffb020; border-color: rgba(255, 176, 32, 0.45); }
+.tech-scope .tech-status.is-alarm { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.45); }
+.tech-scope .tech-status.is-empty { color: #94a3b8; border-color: rgba(148, 163, 184, 0.45); border-style: dashed; }
+.tech-scope .tech-status.is-stale { color: #c58bff; border-color: rgba(197, 139, 255, 0.45); }
+
+/* 兼容既有驾驶舱的来源状态类名 */
+.tech-scope .status-connected { color: #31d0aa; }
+.tech-scope .status-pending { color: #ffb020; }
+
+/* ---------- 表格 ---------- */
+.tech-scope .table {
+  color: #e6f1ff;
+  margin-bottom: 0;
+}
+.tech-scope .table > thead > tr > th {
+  background: rgba(79, 209, 255, 0.10);
+  border-color: rgba(86, 180, 255, 0.22);
+  color: #cfe6ff;
+  font-weight: 600;
+}
+.tech-scope .table > tbody > tr > td,
+.tech-scope .table > tbody > tr > th {
+  border-color: rgba(86, 180, 255, 0.16);
+}
+.tech-scope .table-striped > tbody > tr:nth-of-type(odd) {
+  background: rgba(79, 209, 255, 0.05);
+}
+.tech-scope .table-hover > tbody > tr:hover {
+  background: rgba(79, 209, 255, 0.12);
+}
+
+/* ---------- 表单控件（展示页内的日期/筛选，不含全站） ---------- */
+.tech-scope label { color: #cfe6ff; font-weight: 400; }
+.tech-scope .form-control {
+  background: rgba(4, 16, 31, 0.75);
+  border: 1px solid rgba(86, 180, 255, 0.35);
+  color: #e6f1ff;
+}
+.tech-scope .form-control:focus {
+  border-color: #4fd1ff;
+  box-shadow: 0 0 0 2px rgba(79, 209, 255, 0.18);
+}
+.tech-scope .form-control-static { color: #e6f1ff; }
+
+/* ---------- 按钮 ---------- */
+.tech-scope .btn.tech-btn {
+  background: rgba(79, 209, 255, 0.10);
+  border: 1px solid rgba(79, 209, 255, 0.45);
+  color: #9fe4ff;
+  border-radius: 4px;
+}
+.tech-scope .btn.tech-btn:hover {
+  background: rgba(79, 209, 255, 0.22);
+  color: #e6f1ff;
+  border-color: #4fd1ff;
+}
+.tech-scope .btn.tech-btn.primary {
+  background: linear-gradient(90deg, #1c7fd0, #4fd1ff);
+  border-color: #4fd1ff;
+  color: #ffffff;
+}
+.tech-scope .btn.default {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(86, 180, 255, 0.35);
+  color: #cfe6ff;
+}
+
+/* ---------- 图例 ---------- */
+.tech-scope .tech-legend { font-size: 12px; color: #8fb3d9; }
+.tech-scope .tech-legend .item { margin-right: 14px; white-space: nowrap; }
+.tech-scope .tech-legend .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.tech-scope .tech-legend .dot.ok { background: #31d0aa; }
+.tech-scope .tech-legend .dot.alarm { background: #ff6b6b; }
+.tech-scope .tech-legend .dot.warn { background: #ffb020; }
+.tech-scope .tech-legend .dot.empty { background: #94a3b8; }
+.tech-scope .tech-legend .dot.stale { background: #c58bff; }
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 767px) {
+  .tech-scope .tech-card { min-height: 0; padding: 10px 12px; margin-bottom: 10px; }
+  .tech-scope .tech-card-value { font-size: 22px; }
+  .tech-scope .portlet.light { border-radius: 4px; }
+  .tech-scope .table { font-size: 12px; }
+  .tech-scope .tech-legend .item { display: block; margin-right: 0; }
+}

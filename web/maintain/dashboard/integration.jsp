@@ -10,18 +10,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>农业大棚系统 - 集成驾驶舱</title>
   <%@ include file="/home/frame/frame_style.jsp" %>
-  <style>
-    .dash-num { font-size: 26px; font-weight: 600; color: #1f6f46; }
-    .dash-note { font-size: 12px; color: #7a8a80; }
-    .dash-bar { background: #e9f5ee; height: 16px; border-radius: 3px; overflow: hidden; }
-    .dash-bar > span { display: block; height: 100%; background: #2f8f5b; }
-    .dash-bar.fail > span { background: #d9534f; }
-    .dash-bar-wrap { margin-bottom: 8px; font-size: 12px; }
-    .status-connected { color: #1f6f46; }
-    .status-pending { color: #b07c00; }
-  </style>
+  <link href="<%= request.getContextPath() %>/assets/admin/layout/css/tech-blue.css?v=20261201" rel="stylesheet" type="text/css"/>
 </head>
-<body class="page-header-fixed page-quick-sidebar-over-content">
+<body class="page-header-fixed page-quick-sidebar-over-content tech-scope">
 
 <%@ include file="/home/frame/frame_header.jsp" %>
 
@@ -57,64 +48,63 @@
 
       <div class="row">
         <div class="col-md-3">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">成功登录次数</div>
-              <div class="dash-num" id="card_login_success">—</div>
-            </div>
+          <div class="tech-card is-ok">
+            <div class="tech-card-label">成功登录次数</div>
+            <div class="tech-card-value" id="card_login_success">—</div>
           </div>
         </div>
         <div class="col-md-3">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">失败登录次数</div>
-              <div class="dash-num" id="card_login_failure">—</div>
-            </div>
+          <div class="tech-card is-alarm">
+            <div class="tech-card-label">失败登录次数</div>
+            <div class="tech-card-value" id="card_login_failure">—</div>
           </div>
         </div>
         <div class="col-md-3">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">活跃用户数</div>
-              <div class="dash-num" id="card_active_users">—</div>
-            </div>
+          <div class="tech-card">
+            <div class="tech-card-label">活跃用户数</div>
+            <div class="tech-card-value" id="card_active_users">—</div>
           </div>
         </div>
         <div class="col-md-3">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">操作总数</div>
-              <div class="dash-num" id="card_op_total">—</div>
-            </div>
+          <div class="tech-card">
+            <div class="tech-card-label">操作总数</div>
+            <div class="tech-card-value" id="card_op_total">—</div>
           </div>
         </div>
       </div>
 
       <div class="row">
         <div class="col-md-4">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">账号（未删除）</div>
-              <div class="dash-num" id="card_account_total">—</div>
-              <div class="dash-note" id="card_account_detail">—</div>
-            </div>
+          <div class="tech-card">
+            <div class="tech-card-label">大棚档案</div>
+            <div class="tech-card-value" id="card_gh_total">—</div>
           </div>
         </div>
         <div class="col-md-4">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">个人消息总量</div>
-              <div class="dash-num" id="card_message_total">—</div>
-              <div class="dash-note" id="card_message_detail">—</div>
-            </div>
+          <div class="tech-card">
+            <div class="tech-card-label">设备档案</div>
+            <div class="tech-card-value" id="card_device_total">—</div>
           </div>
         </div>
         <div class="col-md-4">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">操作结果分布</div>
-              <div class="dash-note" id="card_op_detail">—</div>
-            </div>
+          <div class="tech-card">
+            <div class="tech-card-label">账号</div>
+            <div class="tech-card-value" id="card_account_total">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-6">
+          <div class="tech-card">
+            <div class="tech-card-label">个人消息总量</div>
+            <div class="tech-card-value" id="card_message_total">—</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="tech-card is-empty">
+            <div class="tech-card-label">环境采样 / 阈值报警</div>
+            <div class="tech-card-value">未接入</div>
           </div>
         </div>
       </div>
@@ -124,9 +114,16 @@
           <div class="caption">
             <i class="icon-bar-chart"></i>
             <span class="caption-subject bold">登录趋势与操作模块分布</span>
+            <span class="caption-helper" id="dash_range">—</span>
           </div>
         </div>
         <div class="portlet-body">
+          <div class="tech-legend margin-bottom-10">
+            <span class="item"><span class="dot ok"></span>成功</span>
+            <span class="item"><span class="dot alarm"></span>失败</span>
+            <span class="item"><span class="dot warn"></span>未接入</span>
+            <span class="item"><span class="dot empty"></span>无数据</span>
+          </div>
           <div class="row">
             <div class="col-md-6">
               <div id="login_trend"><p class="muted">加载中…</p></div>
@@ -138,25 +135,7 @@
         </div>
       </div>
 
-      <div class="portlet light bordered">
-        <div class="portlet-title">
-          <div class="caption">
-            <span class="caption-subject bold">指标来源</span>
-          </div>
-        </div>
-        <div class="portlet-body">
-          <table class="table table-bordered">
-            <thead>
-            <tr><th>来源</th><th>状态</th><th>责任人</th><th>说明</th></tr>
-            </thead>
-            <tbody id="source_body">
-            <tr><td colspan="4" class="muted">加载中…</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <p id="dash_status" class="dash-note" role="status" aria-live="polite">加载中…</p>
+      <p id="dash_status" class="dash-note" role="status" aria-live="polite"></p>
 
     </div>
   </div>
