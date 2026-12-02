@@ -108,13 +108,12 @@
             renderTrend(login.trend);
             renderModules(operation.byModule);
 
-            loginScope.textContent = data.scope === "global"
-                    ? "范围：全站（系统管理员）" : "范围：本人";
+            loginScope.textContent = data.scope === "global" ? "全站" : "本人";
             if (data.range) {
                 rangeText.textContent = data.range.label || "";
             }
             updatedText.textContent = "上次成功：" + (data.updatedAt || "");
-            statusText.textContent = "读取正常（每30秒按已应用条件刷新）";
+            statusText.textContent = "";
         } catch (error) {
             // 刷新失败保留上次数值，只标记失败与上次成功时间。
             statusText.textContent = "读取失败：" + error.message

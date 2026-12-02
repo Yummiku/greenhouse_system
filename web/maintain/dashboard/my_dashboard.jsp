@@ -10,17 +10,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>农业大棚系统 - 个人驾驶舱</title>
   <%@ include file="/home/frame/frame_style.jsp" %>
-  <style>
-    .dash-num { font-size: 26px; font-weight: 600; color: #1f6f46; }
-    .dash-unit { font-size: 12px; color: #7a8a80; }
-    .dash-bar { background: #e9f5ee; height: 16px; border-radius: 3px; overflow: hidden; }
-    .dash-bar > span { display: block; height: 100%; background: #2f8f5b; }
-    .dash-bar.fail > span { background: #d9534f; }
-    .dash-bar-wrap { margin-bottom: 8px; font-size: 12px; }
-    .dash-note { font-size: 12px; color: #7a8a80; }
-  </style>
+  <link href="<%= request.getContextPath() %>/assets/admin/layout/css/tech-blue.css?v=20261201" rel="stylesheet" type="text/css"/>
 </head>
-<body class="page-header-fixed page-quick-sidebar-over-content">
+<body class="page-header-fixed page-quick-sidebar-over-content tech-scope">
 
 <%@ include file="/home/frame/frame_header.jsp" %>
 
@@ -51,45 +43,33 @@
               <span class="dash-note" id="dash_updated">—</span>
             </div>
           </div>
-          <p class="dash-note" id="dash_range">默认最近7个自然日；按业务时间 00:00 至次日 00:00 计算。</p>
+          <p class="dash-note" id="dash_range"></p>
         </div>
       </div>
 
       <div class="row">
         <div class="col-md-3">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">成功登录次数</div>
-              <div class="dash-num" id="card_login_success">—</div>
-
-            </div>
+          <div class="tech-card is-ok">
+            <div class="tech-card-label">成功登录次数</div>
+            <div class="tech-card-value" id="card_login_success">—</div>
           </div>
         </div>
         <div class="col-md-3">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">失败登录次数</div>
-              <div class="dash-num" id="card_login_failure">—</div>
-
-            </div>
+          <div class="tech-card is-alarm">
+            <div class="tech-card-label">失败登录次数</div>
+            <div class="tech-card-value" id="card_login_failure">—</div>
           </div>
         </div>
         <div class="col-md-3">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">活跃用户数</div>
-              <div class="dash-num" id="card_active_users">—</div>
-
-            </div>
+          <div class="tech-card">
+            <div class="tech-card-label">活跃用户数</div>
+            <div class="tech-card-value" id="card_active_users">—</div>
           </div>
         </div>
         <div class="col-md-3">
-          <div class="portlet light bordered">
-            <div class="portlet-body">
-              <div class="muted">本人未读消息</div>
-              <div class="dash-num" id="card_unread">—</div>
-
-            </div>
+          <div class="tech-card is-warn">
+            <div class="tech-card-label">本人未读消息</div>
+            <div class="tech-card-value" id="card_unread">—</div>
           </div>
         </div>
       </div>
