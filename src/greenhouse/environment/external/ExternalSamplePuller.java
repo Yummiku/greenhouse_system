@@ -177,11 +177,31 @@ public final class ExternalSamplePuller {
         if(status==401 || status==403 || (status/100==3 && location.contains("login")))throw new AuthRequired("External session expired or access denied; update cookie_file after normal login");
         if(status/100!=2)throw new IOException("External HTTP "+status);
         String text=response.body()==null?"":response.body().strip();
+        if(text.startsWith("\uFEFF")) text=text.substring(1).strip();
         if(text.startsWith("<"))throw new AuthRequired("External endpoint returned HTML/login page; normal login may be required");
-        JSONObject body=new JSONObject(text);
+        String responseType=response.headers().firstValue("Content-Type").orElse("unknown");
+        String diagnostic="HTTP "+status+", Content-Type="+responseType+", characters="+text.length();
+        if(!text.startsWith("{")) {
+            String kind=text.isEmpty()?"EMPTY":text.startsWith("[")?"JSON_ARRAY":text.startsWith("\"")?"QUOTED_TEXT":"NON_OBJECT";
+            saveDiagnostic(config,base,text);
+            throw new IOException("Data query returned "+kind+"; "+diagnostic+". Verify the data URL, date/device/paging parameters and response format; login is not yet verified.");
+        }
+        JSONObject body;
+        try { body=new JSONObject(text); }
+        catch(org.json.JSONException e) {
+            saveDiagnostic(config,base,text);
+            throw new IOException("Data query returned malformed JSON; "+diagnostic+". Login is not yet verified.");
+        }
         String expiredPath=config.optString("auth_expired_path","");
         if(!expiredPath.isBlank() && config.optString("auth_expired_value","401").equals(String.valueOf(pick(body,expiredPath))))throw new AuthRequired("External response indicates expired session");
         return body;
+    }
+    private static void saveDiagnostic(JSONObject config,Path base,String text) throws IOException {
+        String destination=config.optString("diagnostic_file","");
+        if(destination.isBlank())return;
+        Path file=base.resolve(destination).normalize();
+        Files.writeString(file,text.substring(0,Math.min(65536,text.length())),StandardCharsets.UTF_8);
+        System.out.println("DATA_RESPONSE_SAVED "+file+" (body only, no request credentials or response headers)");
     }
     private static JSONObject post(String url,String key,JSONObject payload) throws Exception {
         HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();

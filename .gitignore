@@ -21,3 +21,5 @@ web/WEB-INF/classes/
 **/external-pull-status.json
 **/external-pull-status.tmp
 **/external-pull.lock
+**/testfood-response.local.txt
+**/testfood-login.local.json
