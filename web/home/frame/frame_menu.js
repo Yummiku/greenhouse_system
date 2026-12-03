@@ -9,6 +9,7 @@ jQuery(function ($) {
 
     // 使用模板已有的 Font Awesome 4.3；按页面匹配，不依赖各数据库的菜单编号。
     var iconsByPath = {
+        "/maintain/twin/index.jsp": "fa-cubes",
         "/maintain/todo/todo_crud.jsp": "fa-tasks",
         "/maintain/todo/todo_dashboard.jsp": "fa-bar-chart",
         "/maintain/environment/environment.jsp": "fa-tachometer",
@@ -23,7 +24,14 @@ jQuery(function ($) {
         "/maintain/message/message_compose.jsp": "fa-paper-plane",
         "/maintain/permission/index.jsp": "fa-key",
         "/maintain/permission/review.jsp": "fa-shield",
-        "/maintain/permission/dashboard.jsp": "fa-tachometer"
+        "/maintain/permission/dashboard.jsp": "fa-tachometer",
+        "/maintain/log/login_log.jsp": "fa-sign-in",
+        "/maintain/log/operation_log.jsp": "fa-history",
+        "/maintain/dashboard/my_dashboard.jsp": "fa-tachometer",
+        "/maintain/dashboard/integration.jsp": "fa-th-large",
+        "/maintain/dashboard/environment/dashboard.jsp": "fa-line-chart",
+        "/maintain/alarm/index.jsp": "fa-bell",
+        "/maintain/alarm/dashboard.jsp": "fa-bar-chart"
     };
     var iconsByName = {
         "工作管理": "fa-briefcase",
@@ -31,6 +39,8 @@ jQuery(function ($) {
         "大棚档案": "fa-home",
         "账号信息": "fa-users",
         "消息中心": "fa-envelope",
+        "日志中心": "fa-history",
+        "驾驶舱": "fa-tachometer",
         "档案列表": "fa-home",
         "种植批次管理": "fa-pagelines",
         "设备归属管理": "fa-cogs",
@@ -133,6 +143,10 @@ jQuery(function ($) {
 
         if (count === 0) {
             showError("当前角色没有可显示的菜单");
+        }
+        // Menu arrives after Layout.init: update the existing scrollbar for its real height.
+        if (menu.attr("data-initialized") === "1") {
+            menu.slimScroll({ scrollTo: "0px", animate: false });
         }
     }
 

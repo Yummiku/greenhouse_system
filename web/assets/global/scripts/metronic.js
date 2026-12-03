@@ -677,7 +677,7 @@ var Metronic = function() {
                 }
 
                 $(this).slimScroll({
-                    allowPageScroll: true, // allow page scroll when the element scroll is ended
+                    allowPageScroll: $(this).attr("data-allow-page-scroll") !== "0", // sidebar can contain scrolling at its edges
                     size: '7px',
                     color: ($(this).attr("data-handle-color") ? $(this).attr("data-handle-color") : '#bbb'),
                     wrapperClass: ($(this).attr("data-wrapper-class") ? $(this).attr("data-wrapper-class") : 'slimScrollDiv'),
