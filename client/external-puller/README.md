@@ -35,3 +35,17 @@ ExternalSessionLogin现可代为获取验证码、提交登录、验证受保护
 若输入验证码后数据查询返回非对象响应，程序区分EMPTY、JSON_ARRAY、QUOTED_TEXT和NON_OBJECT，并报告HTTP状态、Content-Type、字符数；这些都不能当成登录成功或没有采样。UTF-8 BOM会先被移除。可在本人配置加入diagnostic_file=testfood-response.local.txt，将异常响应正文前65536字符保存在本机，不保存请求凭据或响应头；文件可能包含业务信息，先本机核查，不公开整份响应。诊断文件和testfood-login.local.json已忽略。
 
 设备标识本身不代表完整查询条件。登录验证示例仅作现场排查使用，真实日期/分页参数及响应路径仍应对照网页正常查询核对；不能把空响应强行转换为空数据数组来宣布登录或取数成功。
+
+## 虚拟机没有PowerShell7时
+
+可使用Windows自带powershell.exe运行configure-key.ps1（兼容5.1），用CMD运行run-once.cmd。在项目根目录执行：
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File "client\external-puller\configure-key.ps1" -ProjectRoot "%CD%"
+```
+
+脚本从原web/WEB-INF/greenhouse.local.properties沿用已有collectorKey（有GH_COLLECTOR_KEY时优先），没有才生成。变更前备份到client/external-puller/local-backups，不打印密钥；同步写本机collector-key.txt。不更改数据库连接配置，不修改任务计划。Tomcat如有JVM -D覆盖，应另核对。之后重新构建/部署原Web应用并重启Tomcat，让本机配置生效。
+
+填妥三份external-fetch-temperature/humidity/light.local.json后，run-once.cmd dry只读每项最近10条；run-once.cmd默认上传每项最多10条，输出各指标accepted/duplicated/rejected。一项失败则停止。run-once.cmd full按配置窗口尝试读取全部，仍受分页上限限制，不能宣称任意历史完整；首次验收先不用full。脚本本身不会启动定时任务。
+
+三份配置应使用实际绑定的大棚/设备ID和业务编号，共用当前目录的platform-cookie.txt及collector-key.txt。设备名称是否带“模拟”不决定记录来源，只有真实平台读数才能标source=real；外部设备映射到演示棚不代表物理上安装在该棚。入库后分别核对记录来源、时间、单位与外部平台，再验收去重和定时运行。
