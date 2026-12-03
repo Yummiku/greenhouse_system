@@ -1,0 +1,36 @@
+{
+  "platform": "testfood-guzhen",
+  "source_url": "http://testfood.cn:203/agro_monitor/monitor/getEnvirDataList.action",
+  "request_method": "POST",
+  "headers": {
+    "Cookie": "<登录后从浏览器复制的 Cookie>",
+    "Referer": "http://testfood.cn:203/agro_monitor/jsp/environment/atmosphereWatch.jsp",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0",
+    "X-Requested-With": "XMLHttpRequest"
+  },
+  "form_params": {
+    "envirData.areaId": "230112142059489809",
+    "envirData.eqId": "221228093641042458",
+    "envirData.startTime": "2026-12-03 00:00:00",
+    "envirData.endTime": "2026-12-03 23:59:59",
+    "envirData.envType": "1",
+    "sEcho": "1",
+    "iDisplayStart": "0",
+    "iDisplayLength": "200",
+    "iSortCol_0": "0",
+    "sSortDir_0": "desc",
+    "iSortingCols": "0"
+  },
+  "ingest_url": "http://127.0.0.1:8080/greenhouse_system/api/environment/ingest",
+  "collector_key": "<本机采集凭据>",
+  "greenhouse_id": 1,
+  "device_pk": 4,
+  "device_code": "GH-DEMO-01-air_humidity",
+  "metric_type": "air_humidity",
+  "unit": "%",
+  "source": "real",
+  "batch_size": 200,
+  "value_path": "aaData[{i}].KQSD1",
+  "time_path": "aaData[{i}].collecTime"
+}
+
