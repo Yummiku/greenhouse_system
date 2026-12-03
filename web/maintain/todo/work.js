@@ -115,12 +115,20 @@
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
+        if (byId('save').disabled) return;
         const params = Object.fromEntries(new FormData(form));
         if (selected) Object.assign(params, {id: selected.id, version: selected.version});
+        if (action === 'create' && !confirm('确认分派此待办？')) return;
+        if (action === 'edit' && String(selected.assignee_id) !== params.assignee_id
+            && !confirm('确认更换接收人？')) return;
         byId('save').disabled = true;
         try {
-            await api(action, params, true);
+            const result = await api(action, params, true);
             dialog.close();
+            const operation = byId('operation');
+            operation.textContent = result?.reminder_message || '待办已更新。';
+            operation.className = 'alert ' + (result?.reminder_status === 'failed' ? 'alert-warning' : 'alert-success');
+            operation.hidden = false;
             await load().catch(showError);
         } catch (error) {
             byId('error').textContent = error.message;

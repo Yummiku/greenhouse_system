@@ -1,0 +1,38 @@
+.portlet.light.work-dashboard-fallback {
+    background: #10233e;
+    border: 1px solid #31577d;
+    border-radius: 8px;
+    color: #edf5ff;
+    padding: 24px;
+}
+
+.work-dashboard-fallback .work-dashboard-query {
+    background-color: #2364aa;
+    color: #fff;
+}
+
+.work-dashboard-fallback .work-dashboard-query:hover,
+.work-dashboard-fallback .work-dashboard-query:focus {
+    background-color: #194d89;
+    color: #fff;
+}
+
+.work-dashboard #dashboard-time {
+    color: #b9d5ee;
+    margin-top: 16px;
+}
+
+.work-dashboard #dashboard-mine {
+    color: #98dcff;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.work-dashboard meter {
+    display: block;
+    margin-top: 4px;
+}
+
+.work-dashboard meter::-webkit-meter-optimum-value {
+    background: #54b9ef;
+}

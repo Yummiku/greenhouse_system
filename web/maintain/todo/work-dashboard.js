@@ -21,6 +21,7 @@
             const rate = data.completion_rate === null ? '—' : new Intl.NumberFormat('zh', {
                 maximumFractionDigits: 2
             }).format(data.completion_rate) + '%';
+            get('mine').textContent = '分派给我的待办 ' + data.my_assigned_total;
             get('summary').textContent = '待办 ' + data.total + '　已完成 ' + data.completed + '　完成率 ' + rate
                 + '　当前逾期 ' + data.overdue + '　公告 ' + data.announcement_total;
             get('feedback').textContent = '建议反馈 ' + data.feedback;

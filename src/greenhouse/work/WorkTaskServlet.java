@@ -2,6 +2,7 @@ package greenhouse.work;
 
 import device.dao.Db;
 import greenhouse.greenhouse.CsrfGuard;
+import greenhouse.message.service.MessageNotifier;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import org.json.*;
@@ -28,6 +29,8 @@ public class WorkTaskServlet extends HttpServlet {
         boolean manages() { return role == 1 || role == 2; }
         boolean manages(long creator) { return role == 1 || role == 2 && id == creator; }
     }
+
+    private record Assignment(long taskId, long recipientId, String title, LocalDateTime deadline) {}
 
     static final class Problem extends RuntimeException {
         final int status;
@@ -58,10 +61,16 @@ public class WorkTaskServlet extends HttpServlet {
             if (!(write ? WRITES : READS).contains(action)) throw new Problem(405, "不支持的操作");
             if (write && !CsrfGuard.valid(request)) throw new Problem(403, "页面验证失效，请刷新后重试");
             Object data;
+            Assignment assignment = null;
             try (Connection connection = new Db("greenhouse_system").getConnection()) {
-                data = write ? mutate(connection, actor, action, request)
-                    : read(connection, actor, action, request, session);
+                if (write) {
+                    assignment = mutate(connection, actor, action, request);
+                    data = null;
+                } else {
+                    data = read(connection, actor, action, request, session);
+                }
             }
+            if (assignment != null) data = sendAssignmentReminder(actor, assignment);
             reply(response, 200, "成功", data);
         } catch (Problem failure) {
             reply(response, failure.status, failure.getMessage(), null);
@@ -179,21 +188,27 @@ public class WorkTaskServlet extends HttpServlet {
             + noticeScope, noticeArgs.toArray()).getJSONObject(0).getLong("total");
         long total = summary.getLong("total");
         return summary.put("completion_rate", total == 0 ? JSONObject.NULL : 100.0 * summary.getLong("completed") / total)
+            .put("my_assigned_total", rows(db, """
+                SELECT COUNT(*) total FROM greenhouse_work_task
+                WHERE deleted_at IS NULL AND assignee_id=? AND created_at>=? AND created_at<?
+                """, actor.id, start.atStartOfDay(), end.plusDays(1).atStartOfDay()).getJSONObject(0).getLong("total"))
             .put("announcement_total", announcements).put("feedback", "未接入").put("date_from", start.toString())
             .put("date_to", end.toString()).put("updated_at", OffsetDateTime.now(ZoneId.of("Asia/Shanghai")).toString());
     }
 
-    private Object mutate(Connection db, Actor actor, String action, HttpServletRequest request)
+    private Assignment mutate(Connection db, Actor actor, String action, HttpServletRequest request)
             throws SQLException, JSONException {
         db.setAutoCommit(false);
+        Assignment assignment = null;
         try {
             if (action.equals("create")) {
                 if (!actor.manages()) throw new Problem(403, "只有管理员可以分派待办");
                 Object[] fields = taskFields(db, request);
-                update(db, """
+                long id = insertTask(db, """
                     INSERT INTO greenhouse_work_task(title,description,greenhouse_id,assignee_id,due_at,creator_id)
                     VALUES(?,?,?,?,?,?)
                     """, fields[0], fields[1], fields[2], fields[3], fields[4], actor.id);
+                assignment = new Assignment(id, (long) fields[3], (String) fields[0], (LocalDateTime) fields[4]);
             } else {
                 long id = number(request, "id", 1);
                 long version = number(request, "version", 0);
@@ -218,6 +233,9 @@ public class WorkTaskServlet extends HttpServlet {
                             UPDATE greenhouse_work_task SET title=?,description=?,greenhouse_id=?,assignee_id=?,
                             due_at=?,version=version+1 WHERE id=?
                             """, fields[0], fields[1], fields[2], fields[3], fields[4], id);
+                        if ((long) fields[3] != task.getLong("assignee_id")) {
+                            assignment = new Assignment(id, (long) fields[3], (String) fields[0], (LocalDateTime) fields[4]);
+                        }
                     }
                     case "delete" -> update(db, "UPDATE greenhouse_work_task SET deleted_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?", id);
                     case "start", "complete" -> {
@@ -234,10 +252,43 @@ public class WorkTaskServlet extends HttpServlet {
                 }
             }
             db.commit();
-            return null;
+            return assignment;
         } catch (SQLException | JSONException | RuntimeException failure) {
             try { db.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
             throw failure;
+        }
+    }
+
+    private JSONObject sendAssignmentReminder(Actor actor, Assignment assignment) throws JSONException {
+        JSONObject result = new JSONObject().put("task_id", assignment.taskId);
+        if (actor.id == assignment.recipientId) {
+            return result.put("reminder_status", "skipped")
+                .put("reminder_message", "待办已保存，分派给本人，无需发送站内提醒。");
+        }
+        long messageId;
+        try {
+            messageId = MessageNotifier.notify(Math.toIntExact(actor.id), Math.toIntExact(assignment.recipientId),
+                "待办分派：" + assignment.title,
+                "待办编号 " + assignment.taskId + "，截止时间 " + assignment.deadline.toString().replace('T', ' ')
+                    + "。请前往工作管理中的待办事项查看详情。",
+                MessageNotifier.TYPE_TASK);
+        } catch (SQLException | IllegalArgumentException | ArithmeticException failure) {
+            log("待办 " + assignment.taskId + " 的站内提醒发送失败", failure);
+            return result.put("reminder_status", "failed")
+                .put("reminder_message", "待办已保存，站内提醒发送失败。可在待办列表核对任务。");
+        }
+        return result.put("reminder_status", "sent").put("message_id", messageId)
+            .put("reminder_message", "待办已保存，站内提醒已发送。");
+    }
+
+    private static long insertTask(Connection db, String sql, Object... values) throws SQLException {
+        try (PreparedStatement statement = db.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            for (int i = 0; i < values.length; i++) statement.setObject(i + 1, values[i]);
+            statement.executeUpdate();
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("未返回新建待办编号");
+                return keys.getLong(1);
+            }
         }
     }
 
