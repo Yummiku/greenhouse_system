@@ -24,3 +24,7 @@ web/WEB-INF/classes/
 **/testfood-response.local.txt
 **/testfood-login.local.json
 **/external-puller/local-backups/
+**/scheduled-pull-status.json*
+**/scheduled-pull.lock
+**/collector-task.local.xml
+**/NEED_RELOGIN.txt

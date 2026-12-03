@@ -49,3 +49,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "client\external-puller\conf
 填妥三份external-fetch-temperature/humidity/light.local.json后，run-once.cmd dry只读每项最近10条；run-once.cmd默认上传每项最多10条，输出各指标accepted/duplicated/rejected。一项失败则停止。run-once.cmd full按配置窗口尝试读取全部，仍受分页上限限制，不能宣称任意历史完整；首次验收先不用full。脚本本身不会启动定时任务。
 
 三份配置应使用实际绑定的大棚/设备ID和业务编号，共用当前目录的platform-cookie.txt及collector-key.txt。设备名称是否带“模拟”不决定记录来源，只有真实平台读数才能标source=real；外部设备映射到演示棚不代表物理上安装在该棚。入库后分别核对记录来源、时间、单位与外部平台，再验收去重和定时运行。
+
+## 每10分钟自动执行（当前虚拟机演示）
+
+仅在手动入库与去重通过后，在虚拟机项目根目录运行：
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File "client\external-puller\install-task.ps1" -ProjectRoot "%CD%"
+```
+
+生成任务XM06-Testfood-Collector，首次约1分钟后执行，此后每10分钟一次。当前Windows用户保持登录时运行，不保存Windows密码，不覆盖已有同名或GreenhousePullRealData任务。使用XML重复触发器（未设Duration时持续重复，见[微软文档](https://learn.microsoft.com/en-us/windows/win32/taskschd/repetitionpattern-duration)），IgnoreNew避免重叠；执行窗口隐藏，额外以文件锁避免同一项目的定时运行器并发。运行超时上限9分钟。-Preview仅生成本机任务XML，不注册任务。
+
+scheduled-pull.ps1调用已经验收过的run-once.cmd，保留每个指标最近10条的行为，写scheduled-pull.log、scheduled-pull-status.json。status为RUNNING时仍在执行；OK说明三项有有效成功回执（也可能全部判重），不代表平台刚产生了新数据。NO_DATA不能作为取到新采样的证据。会话失效为AUTH_REQUIRED，保留上次成功时间并生成NEED_RELOGIN.txt，正常登录续期后下一轮自动恢复；不反复尝试验证码。网络或入库失败为FAILED，不误报成功。
+
+保持虚拟机开机且Tomcat运行，本任务不自动启动第二套Tomcat。长期停机或断档超过最近10条覆盖的时间时，不能保证自动补齐历史，完整补采另验收。任务实际注册和虚拟机自动触发必须现场验证；本地测试只验证运行器与任务XML，不在主机注册任务。
+
+注册后先不手动运行run-once.cmd，等约2分钟查看：
+
+```bat
+type client\external-puller\scheduled-pull-status.json
+```
+
+状态OK且rejected=0后，核对attempted_at为注册后的自动执行时间、采样列表及数字孪生的新采样；再等下一次约10分钟后的自动触发完成，确认attempted_at推进。必要时用schtasks /Query /TN "XM06-Testfood-Collector" /V /FO LIST查看任务。
+
+暂停用schtasks /Change /TN "XM06-Testfood-Collector" /DISABLE，恢复用/ENABLE；移除任务可用schtasks /Delete /TN "XM06-Testfood-Collector"（保留系统确认提示）。暂停或删除任务不删除采样、Cookie、配置或日志。
