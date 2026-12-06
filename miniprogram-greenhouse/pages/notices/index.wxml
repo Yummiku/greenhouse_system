@@ -1,0 +1,17 @@
+<view class="card">
+  <input placeholder="按公告标题搜索" value="{{keyword}}" bindinput="keyword"/>
+  <picker mode="date" value="{{from}}" bindchange="from"><view>起始日期 {{from || '不限'}}</view></picker>
+  <picker mode="date" value="{{to}}" bindchange="to"><view>结束日期 {{to || '不限'}}</view></picker>
+  <button size="mini" bindtap="search" disabled="{{loading}}">查询</button>
+</view>
+<view wx:if="{{error}}" class="card">
+  <view>{{error}}</view>
+  <button size="mini" bindtap="retry" disabled="{{loading}}">重试</button>
+  <navigator open-type="navigateBack">返回大棚页登录或绑定</navigator>
+</view>
+<view wx:for="{{items}}" wx:key="id" class="card" bindtap="detail" data-id="{{item.id}}">
+  <view>{{item.title}}</view><view>{{item.published_at}}</view>
+</view>
+<view wx:if="{{!loading && !error && !items.length}}" class="card">暂无公告</view>
+<button wx:if="{{items.length < total}}" bindtap="next" disabled="{{loading}}" size="mini">下一页</button>
+<view wx:if="{{loading}}" class="card">正在加载…</view>

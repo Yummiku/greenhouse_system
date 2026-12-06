@@ -1,0 +1,9 @@
+<view wx:if="{{notice}}" class="card">
+  <view>{{notice.title}}</view>
+  <view>{{notice.publisher}} {{notice.published_at}}</view>
+  <text style="white-space: pre-wrap;overflow-wrap: anywhere">{{notice.body}}</text>
+</view>
+<view wx:if="{{loading}}" class="card">正在加载…</view>
+<view wx:if="{{error}}" class="card">
+  <view>{{error}}</view><button size="mini" bindtap="retry">重试</button>
+</view>

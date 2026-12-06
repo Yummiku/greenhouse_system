@@ -35,6 +35,7 @@ public class LoginFilter implements Filter {
                 .substring(request.getContextPath().length());
 
         if ("/api/mini/greenhouses".equals(w08Path) // 此精确路由由MiniGreenhouseServlet独立校验微信凭据
+                || "/api/mini/work-notices".equals(w08Path) // 公告入口独立校验微信会话，只读已发布内容
                 || "/api/week08/todo".equals(w08Path)
                 || "/api/week08/location".equals(w08Path)
                 || ("/api/week08/bind".equals(w08Path)
