@@ -1,0 +1,302 @@
+{
+  "environment": "独立QA 13366/10014，模拟采样，不是真实设备或微信",
+  "records": [
+    {
+      "time": "2026-12-02T19:54:58.319483+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "未登录映射拒绝",
+      "expected_http": 401,
+      "actual_http": 401,
+      "passed": true,
+      "result": "请先登录"
+    },
+    {
+      "time": "2026-12-02T19:54:58.340444+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "非法大棚ID拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "大棚编号无效"
+    },
+    {
+      "time": "2026-12-02T19:54:58.360458+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "不存在大棚拒绝",
+      "expected_http": 404,
+      "actual_http": 404,
+      "passed": true,
+      "result": "大棚不存在或已删除"
+    },
+    {
+      "time": "2026-12-02T19:54:58.381995+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "演示映射只读确认",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-02T19:54:58.411320+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增独立QA棚A",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-02T19:54:58.436771+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增独立QA棚B",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-02T19:54:58.505044+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增测试设备sensor",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "设备档案已新增，请选择大棚进行绑定"
+    },
+    {
+      "time": "2026-12-02T19:54:58.531538+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增测试设备control",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "设备档案已新增，请选择大棚进行绑定"
+    },
+    {
+      "time": "2026-12-02T19:54:58.569129+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "未绑定采样拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "设备不属于该大棚或未绑定采样指标"
+    },
+    {
+      "time": "2026-12-02T19:54:58.594204+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "绑定湿度",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "绑定成功"
+    },
+    {
+      "time": "2026-12-02T19:54:58.615127+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "映射可采样及单位一致",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-02T19:54:58.642809+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "控制设备绑定",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "绑定成功"
+    },
+    {
+      "time": "2026-12-02T19:54:58.658623+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "控制设备禁止采样",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "设备 W13QA1796212496C 是控制设备，不能作为采样来源"
+    },
+    {
+      "time": "2026-12-02T19:54:58.680345+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "控制映射禁止采样",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-02T19:54:58.758714+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "正常模拟样本接入",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "已处理"
+    },
+    {
+      "time": "2026-12-02T19:54:59.343457+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "解绑测试设备",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "已解除绑定，原归属已保存到历史记录"
+    },
+    {
+      "time": "2026-12-02T19:54:59.361718+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "旧棚映射移除设备",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-02T19:54:59.375198+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "解绑后上传拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "设备不属于该大棚或未绑定采样指标"
+    },
+    {
+      "time": "2026-12-02T19:54:59.401705+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "重绑另棚",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "绑定成功"
+    },
+    {
+      "time": "2026-12-02T19:54:59.414488+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "旧棚不能上传",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "设备不属于该大棚或未绑定采样指标"
+    },
+    {
+      "time": "2026-12-02T19:54:59.433797+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新棚映射正确",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-02T19:55:00.025284+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "历史采样未改写",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "history stable"
+    },
+    {
+      "time": "2026-12-02T19:55:00.069428+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新棚模拟采样",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "已处理"
+    },
+    {
+      "time": "2026-12-02T19:55:00.093561+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "停用测试棚",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-02T19:55:00.112530+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "停用映射采样权限关闭",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-02T19:55:00.123501+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "停用采样拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "大棚已停用，不能接收采样"
+    },
+    {
+      "time": "2026-12-02T19:55:00.140528+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "停用不能新绑",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "参数错误：大棚不存在、已删除或未启用"
+    },
+    {
+      "time": "2026-12-02T19:55:00.157432+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "解绑历史保留原棚",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-02T19:55:00.181236+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "恢复测试棚",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-02T19:55:00.197865+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "恢复映射可采样",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-02T19:55:00.461557+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "普通用户映射只读可查",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-02T19:55:00.472778+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "普通用户维护拒绝",
+      "expected_http": 403,
+      "actual_http": 403,
+      "passed": true,
+      "result": "无维护权限"
+    },
+    {
+      "time": "2026-12-02T19:55:00.977248+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "演示设备完整保持不变",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "demo unchanged"
+    }
+  ]
+}

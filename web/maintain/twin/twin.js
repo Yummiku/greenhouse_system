@@ -33,7 +33,7 @@
     function houseMetrics() {
         if (!state.selected) return [];
         const codes = new Set(state.devices.filter(d=>String(d.greenhouse_id)===String(state.selected.id)).map(d=>d.metric_type).filter(Boolean));
-        state.cards.filter(c=>c.has_data).forEach(c=>codes.add(c.metric_type));
+        // 当前模型入口只来自当前绑定，历史采样仍在原采样页面查询。
         return state.metrics.filter(m=>codes.has(m.code));
     }
     function iso(x, y, z) { return [700 + (x - y) * .78, 155 + (x + y) * .42 - (z || 0)]; }
@@ -172,11 +172,17 @@
         if(!state.selected||state.refreshing)return;
         const epoch=state.epoch,id=state.selected.id;state.refreshing=true;$("refresh-data").disabled=true;
         try {
-            const data=await api({action:"latest",greenhouse_id:id});
+            const [data, mappingResponse]=await Promise.all([api({action:"latest",greenhouse_id:id}), window.GHApi.get("/api/greenhouse-mapping",{greenhouse_id:id})]);
+            const mapping=mappingResponse.data;
             if(epoch!==state.epoch)return;
-            state.cards=data.cards||[];state.lastRead=data.server_time||stamp();renderCards();drawInterior();
+            const before=JSON.stringify(state.devices.filter(d=>String(d.greenhouse_id)===String(id)));
+            state.devices=state.devices.filter(d=>String(d.greenhouse_id)!==String(id)).concat(mapping.devices);
+            if(before!==JSON.stringify(mapping.devices)) closeDetail();
+            state.selected={...state.selected,...mapping.greenhouse};
+            const valid=new Set(mapping.devices.filter(d=>d.sampling_allowed).map(d=>String(d.device_pk)+':'+d.metric_type));
+            state.cards=(data.cards||[]).map(c=>c.has_data&&!valid.has(String(c.sample.device_pk)+':'+c.metric_type)?{...c,has_data:false,sample:null}:c);state.lastRead=data.server_time||stamp();renderCards();drawInterior();
             $("read-time").textContent="本系统接口读取于 "+state.lastRead+"；30秒刷新一次。";
-            notice("已读取所选大棚。指标来自实际绑定或已保存的采样；页面刷新不等于外部同步。");
+            notice("已读取所选大棚。当前值已核对当前绑定；停用、解绑或旧归属采样不作当前读数。历史记录在采样页面保留。");
         } catch(e) { if(epoch!==state.epoch)return;$("read-time").textContent="读取失败；"+(state.lastRead?"保留上次读取 "+state.lastRead:"暂无成功读取结果");notice(e.message+"。未生成替代数据。",true); }
         finally {if(epoch===state.epoch){state.refreshing=false;$("refresh-data").disabled=false;}}
     }
@@ -204,7 +210,9 @@
         try {
             const data=await api({action:"dashboard",greenhouse_id:state.selected.id,metric_type:m.code,days});
             if(epoch!==state.epoch||request!==state.detailEpoch)return;
-            const card=data.latest,s=card&&card.has_data?card.sample:null;
+            const card=data.latest;
+            const matched=card&&card.has_data&&state.selected.status==='enabled'&&state.devices.some(d=>String(d.greenhouse_id)===String(state.selected.id)&&String(d.device_pk)===String(card.sample.device_pk)&&d.metric_type===m.code&&d.device_type!=='control');
+            const s=matched?card.sample:null;
             $("detail-value").textContent=s?value(s.value):"—";$("detail-source").textContent=s?(SOURCE[s.source]||"来源未标注"):"暂无采样";
             meta([["采样时间",s?s.sample_time:"暂无记录"],["接收入库",s?s.received_at:"—"],["设备编号",s?s.device_code:"未确认"],["设备名称",s?s.device_name:"未确认"],["数据时效",s?(card.stale?"后端判定数据陈旧，不等于设备离线":"沿用后端时效判定"):"暂无数据"]]);
             plot(data);$("detail-unit").textContent=data.unit||m.unit;$("trend-caption").textContent="按采样时间绘制最近"+days+"天内至多120个最新采样点；统计覆盖所选范围全部记录。";
@@ -267,7 +275,7 @@
         viewport.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY<0?.08:-.08);},{passive:false});
         viewport.addEventListener("keydown",e=>{if(e.target!==viewport)return;const delta={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];if(delta){e.preventDefault();state.camera.x+=delta[0];state.camera.y+=delta[1];applyCamera();}else if(e.key==="+"||e.key==="="){e.preventDefault();zoom(.15);}else if(e.key==="-"){e.preventDefault();zoom(-.15);}});
         loadContext();
-        window.setInterval(()=>{if(!document.hidden&&state.selected){loadLatest();if(state.metric)loadDetail();}},30000);
+        window.setInterval(()=>{if(!document.hidden&&state.selected){loadLatest().then(()=>{if(state.metric)loadDetail();});}},30000);
     }
     setup();
 })();

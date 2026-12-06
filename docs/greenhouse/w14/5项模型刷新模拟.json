@@ -1,0 +1,27 @@
+[
+  {
+    "name": "当前绑定保留读数",
+    "passed": true,
+    "level": "Node模型刷新函数，非浏览器或真实采集"
+  },
+  {
+    "name": "解绑后清除旧设备读数",
+    "passed": true,
+    "level": "Node模型刷新函数，非浏览器或真实采集"
+  },
+  {
+    "name": "重绑新设备不沿用旧设备读数",
+    "passed": true,
+    "level": "Node模型刷新函数，非浏览器或真实采集"
+  },
+  {
+    "name": "停用棚不显示当前读数",
+    "passed": true,
+    "level": "Node模型刷新函数，非浏览器或真实采集"
+  },
+  {
+    "name": "映射失败明确旧值不是最新",
+    "passed": true,
+    "level": "Node模型刷新函数，非浏览器或真实采集"
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "page": "twin/index.jsp",
+    "http": 200,
+    "passed": true,
+    "level": "HTTP/JSP编译，非可视化操作"
+  },
+  {
+    "page": "greenhouse/index.jsp",
+    "http": 200,
+    "passed": true,
+    "level": "HTTP/JSP编译，非可视化操作"
+  },
+  {
+    "page": "greenhouse/map.jsp",
+    "http": 200,
+    "passed": true,
+    "level": "HTTP/JSP编译，非可视化操作"
+  },
+  {
+    "page": "greenhouse/batches.jsp",
+    "http": 200,
+    "passed": true,
+    "level": "HTTP/JSP编译，非可视化操作"
+  }
+]

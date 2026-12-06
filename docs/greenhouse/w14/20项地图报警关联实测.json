@@ -1,0 +1,185 @@
+{
+  "environment": "独立QA，公共规则/采样/报警接口；模拟湿度，不是组员共同验收",
+  "records": [
+    {
+      "time": "2026-12-02T19:58:05.450667+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增地图报警QA棚",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-02T19:58:05.498762+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "保存已知地图坐标",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "坐标已保存"
+    },
+    {
+      "time": "2026-12-02T19:58:05.516081+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "地图刷新保留坐标",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-02T19:58:05.531764+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "地图纬度越界拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "参数错误：经纬度超出范围"
+    },
+    {
+      "time": "2026-12-02T19:58:05.548000+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "地图经度越界拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "参数错误：经纬度超出范围"
+    },
+    {
+      "time": "2026-12-02T19:58:05.580424+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "坐标0合法",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "坐标已保存"
+    },
+    {
+      "time": "2026-12-02T19:58:05.613987+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "清除坐标",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "定位已清除"
+    },
+    {
+      "time": "2026-12-02T19:58:05.628669+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "重复清除幂等",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "定位已清除"
+    },
+    {
+      "time": "2026-12-02T19:58:05.643558+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "清除后地图无坐标",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-02T19:58:05.667633+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增报警QA传感器",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "设备档案已新增，请选择大棚进行绑定"
+    },
+    {
+      "time": "2026-12-02T19:58:05.720305+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "绑定报警QA传感器",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "绑定成功"
+    },
+    {
+      "time": "2026-12-02T19:58:05.752131+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "通过公共接口新增QA规则",
+      "expected_http": 201,
+      "actual_http": 201,
+      "passed": true,
+      "result": "新增成功，当前为停用状态"
+    },
+    {
+      "time": "2026-12-02T19:58:05.779855+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "通过公共接口启用QA规则",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "操作成功"
+    },
+    {
+      "time": "2026-12-02T19:58:05.820903+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "85%模拟采样触发判断",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "已处理"
+    },
+    {
+      "time": "2026-12-02T19:58:05.850454+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "真实程序生成QA报警事件",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "event created"
+    },
+    {
+      "time": "2026-12-02T19:58:05.871710+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "解绑报警QA设备",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "已解除绑定，原归属已保存到历史记录"
+    },
+    {
+      "time": "2026-12-02T19:58:05.886428+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "解绑不改写事件原对象及首次样本",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "historical association stable"
+    },
+    {
+      "time": "2026-12-02T19:58:05.907163+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "停用报警QA棚",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-02T19:58:05.924412+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "停用规则有效性变更由报警模块返回",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "rule_effective false"
+    },
+    {
+      "time": "2026-12-02T19:58:05.924424+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "停用后报警历史仍保留原ID",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "event retained"
+    }
+  ]
+}
