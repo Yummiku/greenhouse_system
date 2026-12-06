@@ -5,17 +5,17 @@ $tools = Join-Path $root 'client\external-puller'
 foreach ($relative in @('web\WEB-INF\lib\json.jar','web\WEB-INF\classes\greenhouse\environment\external\ExternalSamplePuller.class')) {
     if (!(Test-Path -LiteralPath (Join-Path $root $relative) -PathType Leaf)) { throw ('Missing project dependency: '+$relative) }
 }
-foreach ($name in @('scheduled-pull.ps1','run-once.cmd','platform-cookie.txt','collector-key.txt','external-fetch-temperature.local.json','external-fetch-humidity.local.json','external-fetch-light.local.json')) {
+foreach ($name in @('scheduled-pull.ps1','run-scheduled-hidden.vbs','run-once.cmd','platform-cookie.txt','collector-key.txt','external-fetch-temperature.local.json','external-fetch-humidity.local.json','external-fetch-light.local.json')) {
     if (!(Test-Path -LiteralPath (Join-Path $tools $name) -PathType Leaf)) { throw ('Missing local file: '+$name) }
 }
 $javaPath = (Get-Command $Java -ErrorAction Stop).Source
-$powerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$runner = Join-Path $tools 'scheduled-pull.ps1'
+$launcher = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$runner = Join-Path $tools 'run-scheduled-hidden.vbs'
 $account = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $firstRun = (Get-Date).AddMinutes(1).ToString('yyyy-MM-ddTHH:mm:ss')
 $taskName = 'XM06-Testfood-Collector'
 function Escape-Xml([string]$s) { [Security.SecurityElement]::Escape($s) }
-$arguments = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$runner+'" -ProjectRoot "'+$root+'" -Java "'+$javaPath+'"'
+$arguments = '//B //Nologo "'+$runner+'" "'+$javaPath+'"'
 $xml = @"
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -23,7 +23,7 @@ $xml = @"
   <Triggers><TimeTrigger><Repetition><Interval>PT10M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition><StartBoundary>$firstRun</StartBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
   <Principals><Principal id="Collector"><UserId>$account</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><Enabled>true</Enabled><ExecutionTimeLimit>PT9M</ExecutionTimeLimit><Priority>7</Priority></Settings>
-  <Actions Context="Collector"><Exec><Command>$(Escape-Xml $powerShell)</Command><Arguments>$(Escape-Xml $arguments)</Arguments><WorkingDirectory>$(Escape-Xml $root)</WorkingDirectory></Exec></Actions>
+  <Actions Context="Collector"><Exec><Command>$(Escape-Xml $launcher)</Command><Arguments>$(Escape-Xml $arguments)</Arguments><WorkingDirectory>$(Escape-Xml $root)</WorkingDirectory></Exec></Actions>
 </Task>
 "@
 [xml]$parsed = $xml

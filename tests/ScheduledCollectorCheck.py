@@ -55,7 +55,7 @@ try:
         project = Path(directory)
         tools = project/'client/external-puller'
         tools.mkdir(parents=True)
-        for name in ['run-once.cmd', 'scheduled-pull.ps1', 'install-task.ps1']:
+        for name in ['run-once.cmd', 'scheduled-pull.ps1', 'install-task.ps1', 'run-scheduled-hidden.vbs']:
             shutil.copy2(repo/'client/external-puller'/name, tools/name)
         dest = project/'web/WEB-INF/classes/greenhouse/environment/external'
         dest.mkdir(parents=True)
@@ -84,7 +84,8 @@ try:
         assert tree.find('.//t:Repetition/t:Duration', ns) is None
         assert tree.find('.//t:LogonType', ns).text == 'InteractiveToken'
         assert tree.find('.//t:MultipleInstancesPolicy', ns).text == 'IgnoreNew'
-        assert '-WindowStyle Hidden' in tree.find('.//t:Arguments', ns).text
+        assert tree.find('.//t:Command', ns).text.lower().endswith('wscript.exe')
+        assert 'run-scheduled-hidden.vbs' in tree.find('.//t:Arguments', ns).text
         print('Task preview: 10-minute recurrence, hidden action, logged-on user, IgnoreNew, no registration: PASS', flush=True)
         run = [*common, str(tools/'scheduled-pull.ps1'), '-ProjectRoot', str(project), '-Java', os.environ['GH_TEST_JAVA']]
         last_success = None

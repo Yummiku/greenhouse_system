@@ -73,3 +73,15 @@ type client\external-puller\scheduled-pull-status.json
 状态OK且rejected=0后，核对attempted_at为注册后的自动执行时间、采样列表及数字孪生的新采样；再等下一次约10分钟后的自动触发完成，确认attempted_at推进。必要时用schtasks /Query /TN "XM06-Testfood-Collector" /V /FO LIST查看任务。
 
 暂停用schtasks /Change /TN "XM06-Testfood-Collector" /DISABLE，恢复用/ENABLE；移除任务可用schtasks /Delete /TN "XM06-Testfood-Collector"（保留系统确认提示）。暂停或删除任务不删除采样、Cookie、配置或日志。
+
+## 自动采集时弹出蓝色窗口
+
+旧任务直接启动PowerShell，部分Windows版本即使带WindowStyle Hidden仍可能闪出控制台。新安装入口使用run-scheduled-hidden.vbs，经wscript.exe隐藏启动PowerShell，并等待采集结束、返回退出码；日志和状态文件保持原样。
+
+已有任务请在当前采集结束后，从项目根目录运行下面的更新命令，无需重新安装任务或部署Tomcat：
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File "client\external-puller\hide-task-window.ps1" -ProjectRoot .
+```
+
+更新前备份原任务XML到local-backups，只更换启动入口，保留原触发时间、间隔（包括已改为两分钟的任务）、启用状态和Java路径。输出WINDOW_FIX_APPLIED后，等下一次自动触发，确认没有弹窗、scheduled-pull-status.json的时间推进且status为OK。若提示任务正在运行，等本轮结束再执行。本机只验证隐藏启动器及任务XML转换，虚拟机实际触发仍需现场核对。
