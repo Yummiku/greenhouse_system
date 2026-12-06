@@ -5,7 +5,7 @@ const fn=source.slice(source.indexOf('    async function loadLatest()'),source.i
 const results=[];
 async function test(name,devices,sample,status='enabled',fail=false){
  const elements={},state={selected:{id:7,status:'enabled'},devices:[],cards:[{has_data:true}],epoch:1,lastRead:'old',metric:'air_humidity'};
- const sandbox={state,$:id=>elements[id]||(elements[id]={}),api:async()=>({cards:[{metric_type:'air_humidity',has_data:true,sample}],server_time:'QA'}),window:{GHApi:{get:async()=>{if(fail)throw Error('QA映射失败');return {data:{greenhouse:{id:7,status},devices}};}}},stamp:()=>'',renderCards(){},drawInterior(){},closeDetail(){state.metric=null;},notice(text){sandbox.message=text;}};
+ const sandbox={state,$:id=>elements[id]||(elements[id]={}),api:async()=>({cards:[{metric_type:'air_humidity',has_data:true,sample}],server_time:'QA'}),window:{TwinAlarmView:require('../../../web/maintain/twin/twin-alarm.js'),GHApi:{get:async(url)=>{if(fail)throw Error('QA映射失败');if(url==='/api/alarms')return {data:{greenhouse_id:7,devices:[],active_events:[]}};return {data:{greenhouse:{id:7,status},devices}};}}},stamp:()=>'',renderCards(){},drawInterior(){},renderAlarmDetail(){},closeDetail(){state.metric=null;},notice(text){sandbox.message=text;}};
  vm.createContext(sandbox);vm.runInContext(fn,sandbox);await sandbox.loadLatest();
  if(fail){assert.match(elements['read-time'].textContent,/读取失败/);assert.match(sandbox.message,/未生成替代数据/);}
  else assert.equal(state.cards[0].has_data,devices.some(d=>d.sampling_allowed&&d.device_pk===sample.device_pk));

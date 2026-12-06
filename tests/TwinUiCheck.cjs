@@ -19,6 +19,7 @@ const fixture = () => {
   window.GHApi = {get: async (url,p) => {
     window.twinFixture.calls.push({...p});
     if(window.twinFixture.fail) throw new Error('测试夹具：会话失效，请先登录');
+    if(url==='/api/alarms')return {data:{greenhouse_id:p.greenhouseId,read_at:'2026-12-06T15:00:00',active_events:[],devices:twinFixture.noBindings?[]:metrics.filter(m=>m!=='soil_moisture').map(metric_type=>({greenhouse_id:p.greenhouseId,device_pk:100,metric_type,current_state:metric_type==='soil_temperature'?'NO_DATA':'NORMAL',event:null,message:'本地夹具判定'}))}};
     if(url==='/api/greenhouse-mapping') return {data:{greenhouse:{id:p.greenhouse_id,status:'enabled'},devices:twinFixture.noBindings?[]:metrics.filter(m=>m!=='soil_moisture').map(metric_type=>({greenhouse_id:p.greenhouse_id,device_pk:100,metric_type,sampling_allowed:true,device_type:'sensor'}))}};
     if(p.action==='context')return {data:{greenhouses:houses(),metrics:metrics.map((code,i)=>({code,label:labels[i],unit:i===4?'lx':i===0||i===2?'℃':'%'})),devices:twinFixture.noBindings?[]:[{greenhouse_id:1,device_pk:100,metric_type:'air_temperature'},{greenhouse_id:1,device_pk:100,metric_type:'soil_temperature'}]}};
     if(p.action==='latest') {
@@ -38,8 +39,8 @@ const server = http.createServer((req,res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
   if(pathname==='/') {
     res.setHeader('Content-Type','text/html;charset=UTF-8');
-    res.end('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/twin.css"></head><body class="twin-body">'+shell()+'<script src="/twin.js"></script></body></html>');
-  } else if(['/twin.js','/twin.css'].includes(pathname)) {
+    res.end('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/twin.css"></head><body class="twin-body">'+shell()+'<script src="/twin-alarm.js"></script><script src="/twin.js"></script></body></html>');
+  } else if(['/twin.js','/twin-alarm.js','/twin.css'].includes(pathname)) {
     res.setHeader('Content-Type',pathname.endsWith('.js')?'text/javascript':'text/css');res.end(fs.readFileSync(path.join(root,pathname.slice(1))));
   } else {res.statusCode=404;res.end('not found');}
 });

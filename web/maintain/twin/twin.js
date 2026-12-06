@@ -7,7 +7,7 @@
     const ICONS = {air_temperature:"♧", air_humidity:"◈", soil_temperature:"≋", soil_moisture:"♧", illuminance:"☀"};
     const state = {houses: [], devices: [], metrics: [], selected: null, cards: [],
         metric: null, epoch: 0, detailEpoch: 0, refreshing: false, loaded: false,
-        camera: {x: 0, y: 0, scale: 1}, opener: null, lastRead: ""};
+        camera: {x: 0, y: 0, scale: 1}, opener: null, lastRead: "", alarms: null};
     let drag = null, moved = false;
 
     function node(tag, text, cls) {
@@ -35,6 +35,48 @@
         const codes = new Set(state.devices.filter(d=>String(d.greenhouse_id)===String(state.selected.id)).map(d=>d.metric_type).filter(Boolean));
         // 当前模型入口只来自当前绑定，历史采样仍在原采样页面查询。
         return state.metrics.filter(m=>codes.has(m.code));
+    }
+    function alarmMetric(code) {
+        return window.TwinAlarmView ? window.TwinAlarmView.metric(state.alarms, code) :
+            {code:"READ_FAILED",label:"报警展示组件未加载",tone:"warning",devices:[],events:[],message:"请刷新页面重试"};
+    }
+    function alarmLinks(root, events) {
+        root.replaceChildren();
+        events.forEach(e=>{
+            const href=window.TwinAlarmView.eventHref(typeof window.GH_CONTEXT_PATH==="string"?window.GH_CONTEXT_PATH:"",e.id);
+            if(!href)return;
+            const label=(state.metrics.find(m=>m.code===e.metric_type)||{}).label||e.metric_type;
+            const status=e.status==="processing"?"处理中":e.status==="pending"?"待确认":"状态待核对";
+            const link=node("a",label+" · 事件 #"+e.id+" · "+status+" ↗","alarm-event-link");
+            link.href=href;link.dataset.eventId=e.id;root.append(link);
+        });
+    }
+    function renderAlarmOverview() {
+        const root=$("alarm-read-status"), links=$("house-alarm-events"), a=state.alarms;
+        root.className="";links.replaceChildren();
+        if(!state.selected){root.textContent="选择大棚后读取报警状态";return;}
+        if(!a||a.phase==="loading"){root.textContent="正在读取报警判定……";return;}
+        if(a.phase==="error"){root.textContent="报警状态读取失败："+a.message+"。不能认定正常，请刷新重试。";root.className="alarm-warning";return;}
+        root.textContent="报警判定读取于 "+(a.readAt||"未提供时间")+"；已返回 "+a.received+"/"+a.bindings.length+" 个绑定设备；关联未关闭事件 "+a.events.length+" 个。";
+        if(a.events.length)root.className="alarm-danger";
+        alarmLinks(links,a.events);
+    }
+    function renderAlarmDetail() {
+        if(!state.metric)return;
+        const a=alarmMetric(state.metric), badge=$("detail-alarm-status"), devices=$("detail-alarm-devices");
+        badge.textContent=a.label;badge.className="alarm-badge alarm-"+a.tone;badge.dataset.alarmState=a.code;
+        $("detail-alarm-message").textContent=a.message||"";devices.replaceChildren();
+        a.devices.forEach(d=>{
+            const row=node("div",undefined,"alarm-device");
+            row.append(node("strong",d.binding.device_name||d.binding.device_code||"设备 #"+d.binding.device_pk),node("span",d.label,"alarm-badge alarm-"+d.tone));
+            row.append(node("p",(d.binding.device_code||"设备 #"+d.binding.device_pk)+" · "+d.message));
+            const sample=d.record&&d.record.sample,rule=d.record&&d.record.effective_rule,event=d.record&&d.record.event;
+            if(sample)row.append(node("p","判定样本 #"+sample.id+" · "+sample.sample_time+" · "+(SOURCE[sample.source]||"来源未标注")));
+            if(rule)row.append(node("p","规则 #"+rule.id+" · "+rule.lower_limit+" ～ "+rule.upper_limit+" "+rule.unit));
+            if(event)row.append(node("p","关联事件 #"+event.id+" · 首次设备 #"+event.first_device_pk+" · 最近触发设备 #"+event.last_device_pk));
+            devices.append(row);
+        });
+        alarmLinks($("detail-alarm-events"),a.events);
     }
     function iso(x, y, z) { return [700 + (x - y) * .78, 155 + (x + y) * .42 - (z || 0)]; }
     function points(coords) { return coords.map(p => iso(...p).join(",")).join(" "); }
@@ -116,11 +158,13 @@
         metrics.forEach((m,i)=>{
             const left=i<sideCount, count=left?sideCount:metrics.length-sideCount;
             const p=iso(left?110:500,130+(i%sideCount)*440/Math.max(1,count-1),55);
-            const s=svg("g",{class:"scene-sensor",role:"button",tabindex:0,"data-metric":m.code,"aria-label":"查看"+m.label+"详情"},g);
+            const alarm=alarmMetric(m.code);
+            const s=svg("g",{class:"scene-sensor alarm-"+alarm.tone+(alarm.events.length?" has-alarm-event":""),role:"button",tabindex:0,"data-metric":m.code,"data-alarm-state":alarm.code,"aria-label":"查看"+m.label+"详情，"+alarm.label+(alarm.events.length?"，有关联未关闭报警":"")},g);
             svg("circle",{cx:p[0],cy:p[1],r:16,fill:"#123f55",stroke:"#7adeda","stroke-width":2},s);
             svg("circle",{cx:p[0],cy:p[1],r:5,fill:"#82fff0"},s);
             const tx=p[0]+(left?-25:25);
             svg("text",{x:tx,y:p[1]-4,"text-anchor":left?"end":"start"},s,m.label);
+            svg("title",{},s,alarm.label+(alarm.events.length?"；同棚同指标存在关联未关闭事件，请在详情核对触发设备":""));
         });
         const p=iso(300,680,0);svg("text",{x:p[0],y:p[1],class:"gh-label"},g,metrics.length?"点击指标入口，查看实际数据":"本棚尚无绑定指标或历史采样");
     }
@@ -144,26 +188,31 @@
         const available=houseMetrics().map(m=>state.cards.find(c=>c.metric_type===m.code)||{metric_type:m.code,label:m.label,unit:m.unit,has_data:false});
         available.forEach(c=>{
             const m=state.metrics.find(m=>m.code===c.metric_type)||{code:c.metric_type};
-            const b=node("button",undefined,"metric-card"+(c.has_data?"":" is-empty"));b.type="button";b.dataset.metric=c.metric_type;b.disabled=!state.selected;
+            const alarm=alarmMetric(c.metric_type);
+            const b=node("button",undefined,"metric-card"+(c.has_data?"":" is-empty")+" alarm-"+alarm.tone+(alarm.events.length?" has-alarm-event":""));b.type="button";b.dataset.metric=c.metric_type;b.dataset.alarmState=alarm.code;b.disabled=!state.selected;
             b.append(node("span",(ICONS[m.code]||"◈"),"metric-icon"),node("span",c.label,"metric-label"),node("span","↗","metric-arrow"));
             const reading=node("div",c.has_data?value(c.sample.value):"—","metric-value");reading.append(node("small",c.unit));b.append(reading);
-            b.append(node("div",!state.selected?"选择大棚查看":!c.has_data?"暂无采样 · 点击查看详情":(SOURCE[c.sample.source]||"来源未标注")+" · "+c.sample.sample_time+(c.stale?" · 数据陈旧":""),"metric-status"));root.append(b);
+            b.append(node("div",!state.selected?"选择大棚查看":!c.has_data?"暂无采样 · 点击查看详情":(SOURCE[c.sample.source]||"来源未标注")+" · "+c.sample.sample_time+(c.stale?" · 数据陈旧":""),"metric-status"));
+            b.append(node("span",alarm.label,"alarm-badge alarm-"+alarm.tone));
+            if(alarm.events.length)b.append(node("span","关联未关闭报警 "+alarm.events.length,"alarm-badge alarm-danger"));
+            root.append(b);
         });
         if(!available.length)root.append(node("p",state.selected?"本棚尚无绑定指标或历史采样":"选择大棚后按实际绑定显示指标","scope-note"));
         $("metric-count").textContent=state.selected?available.filter(c=>c.has_data).length:"—";
         $("metric-total").textContent=state.selected?available.length:"—";
         $("bound-count").textContent=state.selected?new Set(state.devices.filter(d=>String(d.greenhouse_id)===String(state.selected.id)).map(d=>d.device_pk)).size:"—";
+        renderAlarmOverview();
     }
     function animateScene() {const el=$("twin-scene");el.classList.remove("scene-camera-enter");void el.getBoundingClientRect();el.classList.add("scene-camera-enter");}
     function goPark() {
-        closeDetail();state.epoch++;state.selected=null;state.cards=[];state.lastRead="";state.refreshing=false;$("refresh-data").disabled=false;
+        closeDetail();state.epoch++;state.selected=null;state.cards=[];state.lastRead="";state.alarms=null;state.refreshing=false;$("refresh-data").disabled=false;
         $("scene-title").textContent="大棚全景";$("scene-subtitle").textContent="拖动探索园区，点击大棚进入内部";$("scene-kicker").textContent="CAMPUS OVERVIEW";
         $("telemetry-title").textContent="环境感知";$("telemetry-subtitle").textContent="选择一座大棚，查看它的环境数据。";$("read-time").textContent="等待选择大棚";
         $("park-home").classList.add("selected");resetCamera();drawPark();applyCamera();renderDirectory();renderCards();animateScene();
     }
     function selectHouse(id) {
         const h=state.houses.find(h=>String(h.id)===String(id));if(!h)return;
-        closeDetail();state.epoch++;state.selected=h;state.cards=[];state.lastRead="";state.refreshing=false;$("refresh-data").disabled=false;
+        closeDetail();state.epoch++;state.selected=h;state.cards=[];state.lastRead="";state.alarms={phase:"loading"};state.refreshing=false;$("refresh-data").disabled=false;
         $("scene-title").textContent=h.name;$("scene-subtitle").textContent=h.greenhouse_code+" · 棚体剖面与设备位置为示意";$("scene-kicker").textContent="GREENHOUSE INTERIOR";
         $("telemetry-title").textContent="单棚环境";$("telemetry-subtitle").textContent=h.name+" · 点击指标深入查看";$("park-home").classList.remove("selected");
         $("read-time").textContent="正在读取该棚采样……";resetCamera();drawInterior();renderDirectory();renderCards();animateScene();loadLatest();
@@ -171,19 +220,29 @@
     async function loadLatest() {
         if(!state.selected||state.refreshing)return;
         const epoch=state.epoch,id=state.selected.id;state.refreshing=true;$("refresh-data").disabled=true;
+        state.alarms={phase:"loading"};renderCards();drawInterior();renderAlarmDetail();
         try {
-            const [data, mappingResponse]=await Promise.all([api({action:"latest",greenhouse_id:id}), window.GHApi.get("/api/greenhouse-mapping",{greenhouse_id:id})]);
-            const mapping=mappingResponse.data;
+            const results=await Promise.allSettled([api({action:"latest",greenhouse_id:id}), window.GHApi.get("/api/greenhouse-mapping",{greenhouse_id:id}),window.GHApi.get("/api/alarms",{action:"current",greenhouseId:id})]);
             if(epoch!==state.epoch)return;
+            if(results[0].status==="rejected")throw results[0].reason;
+            if(results[1].status==="rejected")throw results[1].reason;
+            const data=results[0].value,mapping=results[1].value.data;
+            if(!mapping||!mapping.greenhouse||String(mapping.greenhouse.id)!==String(id)||!Array.isArray(mapping.devices))throw new Error("设备映射响应归属或格式不正确");
             const before=JSON.stringify(state.devices.filter(d=>String(d.greenhouse_id)===String(id)));
             state.devices=state.devices.filter(d=>String(d.greenhouse_id)!==String(id)).concat(mapping.devices);
             if(before!==JSON.stringify(mapping.devices)) closeDetail();
             state.selected={...state.selected,...mapping.greenhouse};
+            try {
+                if(results[2].status==="rejected")throw results[2].reason;
+                if(!window.TwinAlarmView)throw new Error("报警展示组件未加载");
+                state.alarms=window.TwinAlarmView.snapshot(results[2].value.data,mapping.devices,id);
+            }catch(e){state.alarms={phase:"error",message:e.message||"无法读取报警状态"};}
             const valid=new Set(mapping.devices.filter(d=>d.sampling_allowed).map(d=>String(d.device_pk)+':'+d.metric_type));
             state.cards=(data.cards||[]).map(c=>c.has_data&&!valid.has(String(c.sample.device_pk)+':'+c.metric_type)?{...c,has_data:false,sample:null}:c);state.lastRead=data.server_time||stamp();renderCards();drawInterior();
             $("read-time").textContent="本系统接口读取于 "+state.lastRead+"；30秒刷新一次。";
             notice("已读取所选大棚。当前值已核对当前绑定；停用、解绑或旧归属采样不作当前读数。历史记录在采样页面保留。");
-        } catch(e) { if(epoch!==state.epoch)return;$("read-time").textContent="读取失败；"+(state.lastRead?"保留上次读取 "+state.lastRead:"暂无成功读取结果");notice(e.message+"。未生成替代数据。",true); }
+            renderAlarmDetail();
+        } catch(e) { if(epoch!==state.epoch)return;state.alarms={phase:"error",message:"本轮采样或设备归属未核实，报警状态待确认"};renderCards();drawInterior();renderAlarmDetail();$("read-time").textContent="读取失败；"+(state.lastRead?"保留上次读取 "+state.lastRead:"暂无成功读取结果");notice(e.message+"。未生成替代数据。",true); }
         finally {if(epoch===state.epoch){state.refreshing=false;$("refresh-data").disabled=false;}}
     }
     function meta(items) { const root=$("sample-meta");root.replaceChildren();items.forEach(([k,v])=>root.append(node("dt",k),node("dd",v===null||v===undefined||v===""?"—":String(v)))); }
@@ -203,6 +262,7 @@
     }
     async function loadDetail() {
         if(!state.selected||!state.metric)return;
+        renderAlarmDetail();
         const epoch=state.epoch,request=++state.detailEpoch,m=state.metrics.find(m=>m.code===state.metric),days=$("detail-days").value;
         $("detail-title").textContent=m.label;$("detail-greenhouse").textContent=state.selected.name+" / "+state.selected.greenhouse_code;
         $("detail-message").textContent="正在读取该指标及时间范围……";$("detail-value").textContent="—";$("detail-unit").textContent=m.unit;$("detail-source").textContent="读取中";

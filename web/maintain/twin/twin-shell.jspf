@@ -30,8 +30,10 @@
     </section>
     <aside class="panel telemetry"><div class="panel-heading"><span class="eyebrow">ENVIRONMENT</span><h2 id="telemetry-title">环境感知</h2><p id="telemetry-subtitle">选择一座大棚，查看它的环境数据。</p></div>
       <div class="overview-stats"><div><strong id="bound-count">—</strong><span>绑定设备</span></div><div><strong id="metric-count">—</strong><span>有值指标 / <span id="metric-total">—</span></span></div></div>
+      <div class="alarm-overview"><p id="alarm-read-status" role="status" aria-live="polite">选择大棚后读取报警状态</p><div id="house-alarm-events" class="alarm-event-links"></div></div>
       <div id="metric-cards" class="metric-cards"></div>
       <p id="read-time" class="read-time">等待选择大棚</p><p class="scope-note">数值来自本系统已保存采样。实采、人工、模拟分别标注；数据陈旧不等于设备离线。</p>
+      <p class="scope-note">示意点：绿色为判定正常，黄色为待核对，红色为关联未关闭报警或判定失败；无规则不视为正常。</p>
       <a id="environment-link" class="module-link" href="../environment/environment.jsp">进入环境监测　↗</a>
     </aside>
   </div>
@@ -40,11 +42,12 @@
     <div class="drawer-header"><div><span class="eyebrow">METRIC INSIGHT</span><h2 id="detail-title">指标详情</h2><p id="detail-greenhouse"></p></div><button type="button" id="close-detail" aria-label="关闭指标详情">×</button></div>
     <p id="detail-message" role="status" aria-live="polite"></p>
     <div class="detail-value"><span id="detail-value">—</span><small id="detail-unit"></small><span id="detail-source" class="tag">未接入</span></div>
+    <div class="alarm-detail-summary"><p id="detail-alarm-status" role="status" aria-live="polite"></p><p id="detail-alarm-message"></p><div id="detail-alarm-events" class="alarm-event-links"></div></div>
     <dl id="sample-meta" class="sample-meta"></dl>
     <div class="trend-heading"><h3>历史趋势</h3><label>时间范围 <select id="detail-days"><option value="1">最近1天</option><option value="7" selected>最近7天</option><option value="30">最近30天</option></select></label></div>
     <div id="detail-chart" class="detail-chart"></div><p id="trend-caption" class="scope-note"></p>
     <div id="detail-stats" class="detail-stats"></div>
-    <div class="detail-note"><h3>报警与数据来源</h3><p>本页尚未接入阈值及报警状态接口，不依据示意颜色判断正常或报警。外部设备映射须在采集交接中确认，实采标签不表示传感器物理安装在此虚拟大棚。</p><a id="alarm-link" href="../alarm/index.jsp">查看报警模块 ↗</a></div>
+    <div class="detail-note"><h3>设备判定与事件范围</h3><div id="detail-alarm-devices" class="alarm-device-list"></div><p>采样值与报警判定分别显示；无规则、无数据、陈旧或判定失败均不视为正常。关联报警按大棚和指标汇总，请核对事件触发设备。实采标签不表示设备物理安装于此虚拟大棚。</p><a id="alarm-link" href="../alarm/index.jsp">查看报警模块 ↗</a></div>
   </section>
   <div id="drawer-scrim" class="drawer-scrim" hidden></div>
 </main>
