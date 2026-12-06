@@ -11,6 +11,10 @@ import static greenhouse.alarm.AlarmDatabase.*;
 final class AlarmQueries {
     private record Filter(String where,List<Object> values) {}
     static Object read(HttpServletRequest request,String action) throws SQLException {
+        if(action.equals("current")) {
+            String house=request.getParameter("greenhouseId"),device=request.getParameter("devicePk");
+            return new AlarmCurrentState().read(house==null||house.isBlank()?null:positive(house),device==null||device.isBlank()?null:positive(device));
+        }
         if(action.equals("detail"))return new AlarmEventActions().detail(positive(request.getParameter("id")));
         try(var c=open()) {
             c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);c.setReadOnly(true);c.setAutoCommit(false);
