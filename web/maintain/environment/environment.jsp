@@ -58,7 +58,7 @@
         <div class="portlet-body">
           <div id="env-cards" class="env-cards"></div>
           <p class="env-note">
-            每 2 秒读取一次最新接口，轮询不会重叠；超过 10 秒未更新标记为过期，过期表示数据没有更新，不等于传感器故障。
+            每 2 秒读取一次最新接口，轮询不会重叠；按来源设置陈旧阈值（实采默认20分钟，可配置），过期表示数据没有更新，不等于传感器故障。
             0 是有效数值，与「无数据」「读取失败」「过期」分别显示。
           </p>
         </div>
@@ -226,6 +226,6 @@
 <section id="env-print-area"></section>
 
 <%@ include file="/home/frame/frame_javascript.jsp" %>
-<script src="<%= request.getContextPath() %>/maintain/environment/environment.js"></script>
+<script src="<%= request.getContextPath() %>/maintain/environment/environment.js?v=20261202-freshness"></script>
 </body>
 </html>
