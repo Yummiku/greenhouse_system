@@ -2,13 +2,13 @@ package greenhouse.dashboard.servlet;
 
 import greenhouse.log.dao.LogDao;
 import greenhouse.log.dao.LogQuery;
+import greenhouse.dashboard.dao.MetricDao;
 import greenhouse.message.dao.PersonalMessageDao;
 import greenhouse.message.entity.MessageQuery;
 import greenhouse.message.entity.MessageStats;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -27,6 +27,7 @@ import java.util.Map;
 public class DashboardServlet extends HttpServlet {
 
     private static final LogDao LOG_DAO = new LogDao();
+    private static final MetricDao METRIC_DAO = new MetricDao();
     private static final PersonalMessageDao MESSAGE_DAO = new PersonalMessageDao();
     private static final DateTimeFormatter MINUTE =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -127,25 +128,9 @@ public class DashboardServlet extends HttpServlet {
         data.put("messageSystem", LOG_DAO.messageStat());
         data.put("accounts", LOG_DAO.accountStat());
 
-        // 已接通来源：登录日志、操作日志、个人消息、账号。其余业务本轮未提供接口，明确标记未接入。
-        JSONArray sources = new JSONArray();
-        sources.put(new JSONObject().put("name", "登录日志").put("status", "connected")
-                .put("note", "login_log，服务端自动写入"));
-        sources.put(new JSONObject().put("name", "操作日志").put("status", "connected")
-                .put("note", "operation_log，业务写入口调用 OperationLogger"));
-        sources.put(new JSONObject().put("name", "个人消息").put("status", "connected")
-                .put("note", "personal_message，仅统计数量，不读正文"));
-        sources.put(new JSONObject().put("name", "账号状态").put("status", "connected")
-                .put("note", "todo_login_user，未删除账号计有效"));
-        sources.put(new JSONObject().put("name", "大棚/设备/种植").put("status", "pending")
-                .put("owner", "潘雨希").put("note", "等待提供驾驶舱指标接口"));
-        sources.put(new JSONObject().put("name", "环境采样").put("status", "pending")
-                .put("owner", "唐昕煜").put("note", "等待只读采样接口"));
-        sources.put(new JSONObject().put("name", "阈值与报警").put("status", "pending")
-                .put("owner", "李慧颖").put("note", "等待报警统计接口"));
-        sources.put(new JSONObject().put("name", "待办与公告").put("status", "pending")
-                .put("owner", "包屹恒").put("note", "等待待办完成率与公告数量接口"));
-        data.put("sources", sources);
+        // 本周新接通：大棚档案、设备档案（只读聚合，口径与所属模块列表一致）。
+        data.put("greenhouse", METRIC_DAO.greenhouseStat());
+        data.put("device", METRIC_DAO.deviceStat());
         return data;
     }
 

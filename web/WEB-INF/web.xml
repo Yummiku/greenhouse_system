@@ -122,6 +122,26 @@
 		<dispatcher>REQUEST</dispatcher>
 	</filter-mapping>
 
+	<!-- 第14周：大棚/设备/批次写操作的统一审计日志（只记 POST，不影响响应） -->
+	<filter>
+		<filter-name>WriteAuditFilter</filter-name>
+		<filter-class>
+			greenhouse.log.service.WriteAuditFilter
+		</filter-class>
+	</filter>
+
+	<filter-mapping>
+		<filter-name>WriteAuditFilter</filter-name>
+		<url-pattern>/api/greenhouses</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+	</filter-mapping>
+
+	<filter-mapping>
+		<filter-name>WriteAuditFilter</filter-name>
+		<url-pattern>/api/greenhouse-ext</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+	</filter-mapping>
+
 	<servlet>
 		<servlet-name>EnvironmentServlet</servlet-name>
 		<servlet-class>
