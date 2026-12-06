@@ -31,20 +31,23 @@ public class WriteAuditFilter implements Filter {
             return;
         }
 
+        request.setCharacterEncoding("UTF-8");
         Map<?, ?> actor = loginUser(request);
         String path = request.getServletPath();
         String action = trimmed(request.getParameter("action"));
         String module = moduleOf(path, action);
 
+        boolean completed = false;
         try {
             chain.doFilter(request, response);
+            completed = true;
         } finally {
             if (actor != null) {
                 int status = response.getStatus();
-                String result = status == 200 ? "success"
+                String result = !completed ? "failed" : status == 200 ? "success"
                         : status == 403 ? "denied"
                         : "failed";
-                String reason = status == 200 ? "ok"
+                String reason = !completed ? "request_exception" : status == 200 ? "ok"
                         : status == 403 ? "no_permission"
                         : status == 400 ? "validation_failed"
                         : status == 409 ? "conflict"

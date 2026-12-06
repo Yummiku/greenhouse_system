@@ -14,11 +14,12 @@ const fixture = () => {
   const metrics = ['air_temperature','air_humidity','soil_temperature','soil_moisture','illuminance'];
   const labels = ['空气温度','空气湿度','土壤温度','土壤湿度','光照强度'];
   const cards = id => metrics.map((metric_type,i) => ({metric_type, label: labels[i], unit: i===4?'lx':i===0||i===2?'℃':'%', has_data: i<2||i===4, stale:false,
-    sample:{value:i===4?0:id===1?11:22, unit:i===4?'lx':'℃', source:'real', sample_time:'2026-12-02T10:00:00', received_at:'2026-12-02T10:01:00',device_code:'DEVICE-'+id,device_name:'测试夹具设备'}}));
+    sample:{device_pk:100,value:i===4?0:id===1?11:22, unit:i===4?'lx':'℃', source:'real', sample_time:'2026-12-02T10:00:00', received_at:'2026-12-02T10:01:00',device_code:'DEVICE-'+id,device_name:'测试夹具设备'}}));
   window.GH_CONTEXT_PATH = '';
   window.GHApi = {get: async (url,p) => {
     window.twinFixture.calls.push({...p});
     if(window.twinFixture.fail) throw new Error('测试夹具：会话失效，请先登录');
+    if(url==='/api/greenhouse-mapping') return {data:{greenhouse:{id:p.greenhouse_id,status:'enabled'},devices:twinFixture.noBindings?[]:metrics.filter(m=>m!=='soil_moisture').map(metric_type=>({greenhouse_id:p.greenhouse_id,device_pk:100,metric_type,sampling_allowed:true,device_type:'sensor'}))}};
     if(p.action==='context')return {data:{greenhouses:houses(),metrics:metrics.map((code,i)=>({code,label:labels[i],unit:i===4?'lx':i===0||i===2?'℃':'%'})),devices:twinFixture.noBindings?[]:[{greenhouse_id:1,device_pk:100,metric_type:'air_temperature'},{greenhouse_id:1,device_pk:100,metric_type:'soil_temperature'}]}};
     if(p.action==='latest') {
       const id=Number(p.greenhouse_id);

@@ -12,6 +12,6 @@
 <%@ include file="twin-shell.jspf" %>
 <script>window.GH_CONTEXT_PATH = "<%=request.getContextPath()%>";</script>
 <script src="<%=request.getContextPath()%>/assets/app/js/app-api.js"></script>
-<script src="<%=request.getContextPath()%>/maintain/twin/twin.js?v=20261202-data"></script>
+<script src="<%=request.getContextPath()%>/maintain/twin/twin.js?v=20261206-mapping"></script>
 </body>
 </html>

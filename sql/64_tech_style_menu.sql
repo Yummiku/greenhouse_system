@@ -7,7 +7,7 @@
 -- 权限：三角色可见（样式规范页只展示示例，不含真实业务数据）
 -- ============================================================
 SET NAMES utf8mb4;
-USE greenhouse_system;
+-- Execute in the explicitly selected target database; do not switch schemas here.
 
 INSERT INTO menu_tree (item_id, parent_id, module_id, item_name, item_url) VALUES
 (603, 600, 'dashboard', '展示规范', '/maintain/dashboard/style_guide.jsp')

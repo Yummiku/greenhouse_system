@@ -1,5 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
-const source=fs.readFileSync('work/greenhouse-w14/web/maintain/twin/twin.js','utf8');
+const path=require('path'),os=require('os');
+const source=fs.readFileSync(path.resolve(__dirname,'../../../web/maintain/twin/twin.js'),'utf8');
 const fn=source.slice(source.indexOf('    async function loadLatest()'),source.indexOf('    function meta('));
 const results=[];
 async function test(name,devices,sample,status='enabled',fail=false){
@@ -17,5 +18,6 @@ async function test(name,devices,sample,status='enabled',fail=false){
  await test('重绑新设备不沿用旧设备读数',[{...bound,device_pk:5}],{device_pk:4});
  await test('停用棚不显示当前读数',[{...bound,sampling_allowed:false}],{device_pk:4},'disabled');
  await test('映射失败明确旧值不是最新',[],{device_pk:4},'enabled',true);
- fs.writeFileSync('work/w14-model-results.json',JSON.stringify(results,null,2));console.log('PASS',results.length);
+ const output=process.env.TWIN_OUTPUT_DIR||path.join(os.tmpdir(),'greenhouse-w14-model');fs.mkdirSync(output,{recursive:true});
+ fs.writeFileSync(path.join(output,'w14-model-results.json'),JSON.stringify(results,null,2));console.log('PASS',results.length);
 })().catch(e=>{console.error(e);process.exitCode=1;});
