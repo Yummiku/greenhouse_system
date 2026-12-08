@@ -36,6 +36,7 @@
                 <button class="btn default" type="reset">重置</button>
             </form>
             <p id="work-message" role="status" aria-live="polite"></p>
+            <p id="work-operation" role="status" aria-live="polite" hidden></p>
             <button id="work-create" class="btn green" type="button" style="display:none">新增待办</button>
             <button id="work-print" class="btn default" type="button">打印</button>
             <button id="work-export" class="btn default" type="button">导出 CSV</button>
