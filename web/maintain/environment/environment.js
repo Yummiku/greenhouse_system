@@ -741,12 +741,12 @@
             const editing = Boolean(data.id);
             $("env-save").disabled = true;
             try {
-                await post(editing ? "update" : "create", data);
+                const saved = await post(editing ? "update" : "create", data);
                 $("env-editor").close();
                 await load();
                 await loadLatest();
                 await loadStats(true);
-                show(editing ? "更正已保存，详情里可以看到原值与新值。" : "人工测试记录已保存（来源：人工）。");
+                show(editing ? "更正已保存，历史报警快照不重算；等待新采样判定。" : "人工记录已保存（manual），判定状态：" + (saved.data?.alarm_status || "待核对"));
             } catch (error) {
                 $("env-form-message").textContent = error.message;
             } finally {

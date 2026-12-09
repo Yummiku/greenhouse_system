@@ -23,11 +23,12 @@ final class AlarmQueries {
                 if(action.equals("options"))result=rows(c,"SELECT id,name,greenhouse_code,status,is_deleted FROM greenhouse_file ORDER BY name,id");
                 else {
                     Filter filter=filter(request);String where=filter.where();Object[] args=filter.values().toArray();
-                    Map<String,Object> stats=one(c,"SELECT COUNT(*) total,COALESCE(SUM(status='pending'),0) pending,COALESCE(SUM(status='processing'),0) processing,COALESCE(SUM(status='closed'),0) closed,COALESCE(SUM(close_reason='normal'),0) normal_closed,COALESCE(SUM(close_reason='invalid'),0) invalid_closed FROM alarm_event"+where,args);
+                    Map<String,Object> stats=one(c,"SELECT COUNT(*) total,COALESCE(SUM(status='pending'),0) pending,COALESCE(SUM(status='processing'),0) processing,COALESCE(SUM(status='closed'),0) closed,COALESCE(SUM(close_reason='normal'),0) normal_closed,COALESCE(SUM(close_reason='invalid'),0) invalid_closed,COALESCE(SUM(abnormal_count),0) abnormal_sample_count,COALESCE(SUM(status<>'closed'),0) active_events FROM alarm_event"+where,args);
                     long total=number(stats,"total");
                     stats.put("close_rate",total==0?null:BigDecimal.valueOf(number(stats,"closed")).divide(BigDecimal.valueOf(total),6,RoundingMode.HALF_UP));
                     stats.put("directions",rows(c,"SELECT direction,COUNT(*) count FROM alarm_event"+where+" GROUP BY direction ORDER BY direction",args));
                     stats.put("sources",rows(c,"SELECT source,COUNT(*) count FROM alarm_event"+where+" GROUP BY source ORDER BY source",args));
+                    stats.put("abnormal_sample_basis","当前筛选事件的唯一异常采样次数之和；重复报文不增加，不等于事件数");stats.put("history_events",number(stats,"closed"));stats.put("scope","所有有效登录角色可读全项目报警；role 1/2处理，role 3只读");
                     stats.put("source_basis","首次触发采样来源");stats.put("time_basis","首次触发采样时间 Asia/Shanghai");
                     stats.put("close_rate_basis","全部已关闭事件 / 事件总数，包含正常恢复和失效关闭；另列正常恢复数");
                     stats.put("read_at",LocalDateTime.now(ZONE).withNano(0).toString());
@@ -40,7 +41,9 @@ final class AlarmQueries {
                         String sql="SELECT a.*, (g.id IS NOT NULL AND g.is_deleted=0 AND g.status='enabled' AND EXISTS(SELECT 1 FROM threshold_rule r WHERE r.greenhouse_id=a.greenhouse_id AND r.metric_type=a.metric_type AND r.active_slot=1 AND r.unit=a.unit)) rule_effective FROM alarm_event a LEFT JOIN greenhouse_file g ON g.id=a.greenhouse_id";
                         // Filters refer to event columns only; qualify to avoid the joined greenhouse status.
                         String qualified=where.replace("greenhouse_id","a.greenhouse_id").replace("metric_type","a.metric_type").replace("source","a.source").replace("status","a.status").replace("first_triggered_at","a.first_triggered_at");
-                        sql+=qualified+" ORDER BY a.first_triggered_at DESC,a.id DESC";
+                        String sort=Objects.toString(request.getParameter("sort"),"first_triggered_at"),dir=Objects.toString(request.getParameter("dir"),"desc").toLowerCase(Locale.ROOT);
+                        if(!Set.of("first_triggered_at","last_triggered_at","abnormal_count","id").contains(sort)||!Set.of("asc","desc").contains(dir))throw new IllegalArgumentException("排序参数无效");
+                        sql+=qualified+" ORDER BY a."+sort+" "+dir+",a.id "+dir;
                         if(!action.equals("report")){sql+=" LIMIT ? OFFSET ?";values.add(size);values.add((page-1)*size);}
                         Map<String,Object> data=new LinkedHashMap<>();data.put("total",total);data.put("items",rows(c,sql,values.toArray()));data.put("stats",stats);data.put("page",page);data.put("size",size);result=data;
                     }

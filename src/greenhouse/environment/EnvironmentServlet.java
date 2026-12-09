@@ -96,6 +96,9 @@ public class EnvironmentServlet extends HttpServlet {
             }
         } catch (IllegalArgumentException e) {
             reply(p, 400, e.getMessage(), null);
+        } catch (IllegalStateException e) {
+            getServletContext().log("Manual sampling inbox unavailable; transaction rolled back");
+            reply(p, 503, "人工采样未保存，请检查报警任务登记及33迁移后重试", null);
         } catch (SQLIntegrityConstraintViolationException e) {
             reply(p, 409, "数据与现有记录冲突，请检查设备归属与唯一键", null);
         } catch (SQLException e) {
@@ -329,9 +332,50 @@ public class EnvironmentServlet extends HttpServlet {
                         .format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                 + ":" + Integer.toHexString(ThreadLocalRandom.current().nextInt(0x1000, 0xFFFF));
         // 只落入人工来源；服务端固定 source=manual，页面无法冒充实采或模拟数据。
-        long id = dao.insertSample(c, sampleKey, greenhouseId, devicePk, metric.code(), value,
-                metric.unit(), sampleTime, "manual", operatorId(user));
-        return new JSONObject().put("id", id).put("sample_key", sampleKey).put("source", "manual");
+        long id;
+        boolean registered;
+        c.setAutoCommit(false);
+        try {
+            // Manual entry shares the collector's atomic sample/inbox boundary.
+            lockManualTarget(c, greenhouseId, devicePk);
+            value = value(c, dao, greenhouseId, devicePk, metric, q);
+            id = dao.insertSample(c, sampleKey, greenhouseId, devicePk, metric.code(), value,
+                    metric.unit(), sampleTime, "manual", operatorId(user));
+            registered = AlarmBridge.enqueue(c, id);
+            c.commit();
+        } catch (SQLException | RuntimeException e) {
+            c.rollback();
+            throw e;
+        } finally {
+            c.setAutoCommit(true);
+        }
+        String outcome = registered ? AlarmBridge.process(getServletContext(), id) : AlarmBridge.NOT_READY;
+        return new JSONObject().put("id", id).put("sample_key", sampleKey).put("source", "manual")
+                .put("alarm_registered", registered).put("alarm_status", outcome);
+    }
+
+    private static void lockManualTarget(Connection c, long house, int device) throws SQLException {
+        try (var s = c.prepareStatement("SELECT status,is_deleted FROM greenhouse_file WHERE id=? FOR UPDATE")) {
+            s.setLong(1, house);
+            try (var r = s.executeQuery()) {
+                if (!r.next() || r.getInt("is_deleted") != 0 || !"enabled".equals(r.getString("status")))
+                    throw new IllegalArgumentException("大棚已停用、删除或不存在");
+            }
+        }
+        try (var s = c.prepareStatement("SELECT device_type FROM device_file WHERE id=? FOR UPDATE")) {
+            s.setInt(1, device);
+            try (var r = s.executeQuery()) {
+                if (!r.next() || !"sensor".equals(r.getString(1)))
+                    throw new IllegalArgumentException("请选择传感器采样设备");
+            }
+        }
+        try (var s = c.prepareStatement("SELECT greenhouse_id FROM greenhouse_device_binding WHERE device_pk=? FOR UPDATE")) {
+            s.setInt(1, device);
+            try (var r = s.executeQuery()) {
+                if (!r.next() || r.getLong(1) != house)
+                    throw new IllegalArgumentException("设备归属已变化，请刷新后重试");
+            }
+        }
     }
 
     private JSONObject update(Connection c, EnvironmentDao dao, HttpServletRequest q, Map<?, ?> user)

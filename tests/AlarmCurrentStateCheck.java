@@ -40,6 +40,16 @@ public final class AlarmCurrentStateCheck {
   try(var c=open()){update(c,"UPDATE alarm_sample_task SET state='failed' WHERE sample_id=?",bad);}
   check(text(device(api,failed),"current_state").equals("FAILED"),"failed task visible");
   check(((List<?>)api.read(w.house(),null).get("devices")).isEmpty(),"house with no current devices returns empty list");
+  var corrected=AlarmEngineIntegrationCheck.world();long edited=AlarmEngineIntegrationCheck.sample(corrected,"25",now,true);engine.processCommittedSample(edited);
+  try(var c=open()){
+   update(c,"UPDATE environment_sample SET source='manual',value=36,sample_time=? WHERE id=?",now.minusMinutes(1),edited);
+   update(c,"INSERT INTO environment_sample_revision(sample_id,old_value,new_value,old_sample_time,new_sample_time,changed_by,reason) VALUES(?,25,36,?,?,?,'same-second correction')",edited,now,now.minusMinutes(1),AlarmEngineIntegrationCheck.admin);
+  }
+  check(text(device(api,corrected),"current_state").equals("NEEDS_NEW_SAMPLE"),"same-second manual correction cannot retain old normal judgement");
+  long fresh=AlarmEngineIntegrationCheck.sample(corrected,"25",now.plusSeconds(1),true);engine.processCommittedSample(fresh);
+  check(text(device(api,corrected),"current_state").equals("NORMAL"),"new valid sample supersedes manual correction without rewriting history");
+  try(var c=open()){update(c,"UPDATE environment_sample SET is_deleted=1 WHERE id=?",fresh);}
+  check(text(device(api,corrected),"current_state").equals("NEEDS_NEW_SAMPLE"),"deleted newest sample cannot expose older normal result");
   System.out.println("Current state checks passed: "+count);
  }
 }

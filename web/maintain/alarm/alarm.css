@@ -31,3 +31,9 @@
 .alarm-history { white-space:pre-wrap;overflow-wrap:anywhere; }
 #alarm-status,#alarm-scope,#alarm-task-status { white-space:pre-wrap;overflow-wrap:anywhere; }
 @media(max-width:600px) { .alarm-filters label { flex-basis:100%; }.alarm-details { grid-template-columns:100px 1fr; }.alarm-query-buttons { width:100%;justify-content:flex-end; } }
+.tech-scope #alarm-app .portlet.light { background:#09203a;box-shadow:none; }
+.tech-scope #alarm-app .alarm-counts { display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tech-scope #alarm-app .alarm-count { border-color:#315576;background:#102d4b; }
+.tech-scope #alarm-app .alarm-track { background:#1d3e5c; }
+.tech-scope #alarm-app .alarm-bar-value { min-width:50px; }
+@media(max-width:700px){.tech-scope #alarm-app .alarm-counts{grid-template-columns:repeat(2,minmax(0,1fr));}}
