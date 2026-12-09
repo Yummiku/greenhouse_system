@@ -1,0 +1,8 @@
+.field {
+  border: 1rpx solid #dfe6df;
+  border-radius: 8rpx;
+  padding: 16rpx;
+  margin: 8rpx 0 20rpx;
+}
+.btn-primary { margin-top: 8rpx; }
+.message { margin-top: 20rpx; color: #b26a00; font-size: 26rpx; }

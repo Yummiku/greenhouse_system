@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "pages/login/login",
+    "pages/env/env",
+    "pages/trend/trend"
+  ],
+  "window": {
+    "navigationBarTitleText": "大棚环境",
+    "navigationBarBackgroundColor": "#1b5e20",
+    "navigationBarTextStyle": "white"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

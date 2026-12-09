@@ -1,0 +1,16 @@
+<view class="card">
+  <view class="row">
+    <text class="title">{{name}}</text>
+    <button size="mini" bindtap="refresh">刷新</button>
+  </view>
+  <canvas type="2d" id="chart" class="chart"></canvas>
+  <view class="muted">{{message}}</view>
+</view>
+
+<view class="card">
+  <view class="muted">最近 24 小时，共 {{points.length}} 个点</view>
+  <view class="row line" wx:for="{{points}}" wx:key="time">
+    <text>{{item.time}}</text>
+    <text>{{item.value}}</text>
+  </view>
+</view>

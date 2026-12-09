@@ -1,0 +1,4 @@
+{
+  "desc": "只读查询页面，不需要被搜索收录",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

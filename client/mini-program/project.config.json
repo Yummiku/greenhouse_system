@@ -1,0 +1,14 @@
+{
+  "description": "农业大棚系统 - 环境查询与趋势（只读）",
+  "compileType": "miniprogram",
+  "appid": "wxaae715f6d71e4c41",
+  "projectname": "greenhouse-mini",
+  "libVersion": "3.0.0",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": false
+  }
+}

@@ -1,0 +1,10 @@
+<view class="card">
+  <view class="muted">服务地址（不带结尾斜杠）</view>
+  <input class="field" value="{{baseUrl}}" bindinput="onBaseUrl" placeholder="http://127.0.0.1:8080/greenhouse_system" />
+  <view class="muted">账号</view>
+  <input class="field" value="{{username}}" bindinput="onUsername" placeholder="用户名" />
+  <view class="muted">密码</view>
+  <input class="field" password value="{{password}}" bindinput="onPassword" placeholder="密码" />
+  <button class="btn-primary" bindtap="submit" disabled="{{busy}}">登录</button>
+  <view class="message">{{message}}</view>
+</view>
