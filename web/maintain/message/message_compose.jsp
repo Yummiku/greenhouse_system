@@ -235,16 +235,14 @@
           </div>
 
           <div class="form-group">
-            <label class="col-md-3 control-label">接收人ID</label>
+            <label class="col-md-3 control-label">接收人</label>
             <div class="col-md-4">
-              <input type="number"
-                     id="message_recipient"
-                     class="form-control"
-                     min="1"
-                     placeholder="有效账号ID">
+              <select id="message_recipient" class="form-control">
+                <option value="">请选择接收人</option>
+              </select>
             </div>
             <div class="col-md-4">
-              <p class="form-control-static muted">账号ID，用户下拉接口到位后替换</p>
+              <p class="form-control-static muted">仅显示启用账号</p>
             </div>
           </div>
 
