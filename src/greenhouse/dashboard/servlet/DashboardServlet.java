@@ -19,11 +19,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
-/**
- * /api/dashboard 驾驶舱数据接口。
- * my：所有已登录角色，管理员看全局，普通角色只看本人；
- * integration：仅系统管理员，聚合已接通真实来源，未接通业务明确标记“未接入”。
- */
 public class DashboardServlet extends HttpServlet {
 
     private static final LogDao LOG_DAO = new LogDao();
@@ -121,7 +116,6 @@ public class DashboardServlet extends HttpServlet {
         data.put("range", rangeInfo(query));
         data.put("updatedAt", SECONDS.format(LocalDateTime.now()));
 
-        // 每个来源单独兜底：一处失败只影响自己那张卡，其余数据照常返回。
         data.put("login", section(() -> {
             JSONObject login = LOG_DAO.statsLogin(query, 0);
             login.put("trend", LOG_DAO.loginTrend(query, 0));
@@ -135,10 +129,9 @@ public class DashboardServlet extends HttpServlet {
         data.put("messageSystem", section(LOG_DAO::messageStat, "个人消息统计读取失败"));
         data.put("accounts", section(LOG_DAO::accountStat, "账号统计读取失败"));
 
-        // 第14周接通：大棚档案、设备档案（只读聚合，口径与所属模块列表一致）。
         data.put("greenhouse", section(METRIC_DAO::greenhouseStat, "大棚档案统计读取失败"));
         data.put("device", section(METRIC_DAO::deviceStat, "设备档案统计读取失败"));
-        // 第15周接通：环境采样、报警事件、待办任务；时间字段各自不同，见 timeBasis。
+
         data.put("sampling", section(() -> METRIC_DAO.samplingStat(start, end), "环境采样统计读取失败"));
         data.put("alarm", section(() -> METRIC_DAO.alarmStat(start, end), "报警事件统计读取失败"));
         data.put("todo", section(() -> METRIC_DAO.todoStat(start, end), "待办任务统计读取失败"));
@@ -150,7 +143,6 @@ public class DashboardServlet extends HttpServlet {
         JSONObject read() throws Exception;
     }
 
-    /** 单来源失败不影响整页：返回 available=false + status=error，前端据此显示“读取失败”。 */
     private JSONObject section(MetricCall call, String failLabel) throws JSONException {
         try {
             return call.read();

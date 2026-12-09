@@ -13,19 +13,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
-/**
- * 驾驶舱只读指标：只做聚合查询，不写业务表。
- * 口径与对应模块列表保持一致，与模块负责人核对不一致时以模块接口为准，不另立一套口径。
- * 业务表尚未迁移时返回 available=false 并给出原因，不抛 500、也不用 0 冒充数据。
- * 第15周接入环境采样、报警事件、待办任务三项统计，时间字段分别按采样时间、首次触发时间、创建时间。
- */
 public class MetricDao {
 
     private static final String DB_NAME = "greenhouse_system";
     private static final DateTimeFormatter READ_AT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    /** 大棚档案：与 /api/greenhouses?action=stats 同口径（is_deleted=0）。 */
     public JSONObject greenhouseStat() throws SQLException, JSONException {
         Db db = new Db(DB_NAME);
         try {
@@ -57,11 +50,6 @@ public class MetricDao {
         }
     }
 
-    /**
-     * 设备档案：与 /api/greenhouse-ext?action=devices 同口径。
-     * total=设备档案数，bound=已绑定（按设备计，不按绑定行计），
-     * unbound=未绑定，sensor/control=按设备类型拆分。
-     */
     public JSONObject deviceStat() throws SQLException, JSONException {
         Db db = new Db(DB_NAME);
         try {
@@ -90,7 +78,7 @@ public class MetricDao {
             data.put("bindingTable", bindingTable);
             long bound = 0;
             if (bindingTable) {
-                // 按设备去重计数：异常重复绑定行不应把“已绑定设备数”放大。
+
                 String boundSql = "SELECT COUNT(DISTINCT b.device_pk) AS bound"
                         + " FROM greenhouse_device_binding b"
                         + " JOIN device_file d ON d.id=b.device_pk";
@@ -108,10 +96,6 @@ public class MetricDao {
         }
     }
 
-    /**
-     * 环境采样条数：与 EnvironmentServlet 列表同口径（is_deleted=0），按采样时间取范围。
-     * 0 条是有效结果，照常返回 0；表未建才返回未接入。
-     */
     public JSONObject samplingStat(LocalDate start, LocalDate end) throws SQLException, JSONException {
         Db db = new Db(DB_NAME);
         try {
@@ -150,10 +134,6 @@ public class MetricDao {
         }
     }
 
-    /**
-     * 报警事件：与报警事件页统计同口径，按首次触发时间取范围。
-     * active=未关闭（pending+processing），closed=已关闭；0 是有效结果。
-     */
     public JSONObject alarmStat(LocalDate start, LocalDate end) throws SQLException, JSONException {
         Db db = new Db(DB_NAME);
         try {
@@ -198,10 +178,6 @@ public class MetricDao {
         }
     }
 
-    /**
-     * 待办任务：与工作管理驾驶舱同口径（deleted_at IS NULL），按创建时间取范围。
-     * 状态数与包屹恒的任务接口一致；overdue 统计未完成且已过截止时间。
-     */
     public JSONObject todoStat(LocalDate start, LocalDate end) throws SQLException, JSONException {
         Db db = new Db(DB_NAME);
         try {

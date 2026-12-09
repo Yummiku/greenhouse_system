@@ -48,7 +48,6 @@ public class MiniTodoDao {
         return rows;
     }
 
-    /** 小程序待办业务统计：总数、今日新增、关联照片数、项目数、最近创建日期。 */
     public JSONObject stats() throws Exception {
         JSONObject result = new JSONObject();
         try (Connection c = open()) {

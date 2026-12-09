@@ -63,7 +63,7 @@ public class UserServlet extends HttpServlet {
                     String value=q.getParameter(name);if(value!=null)values.put(name,value);
                 }
                 JSONObject result=dao.mutate(actorId,String.valueOf(actor.get("authVersion")),action,values);
-                // 用户维护写操作接入操作日志：只记动作与结果，不记密码或哈希。
+
                 String targetId=String.valueOf(result.optLong("id",actorId));
                 String targetName=values.getOrDefault("username","");
                 OperationLogger.success(actor,"用户管理",userActionName(action),targetId,targetName,userSummary(action,values));
@@ -87,7 +87,7 @@ public class UserServlet extends HttpServlet {
         catch(SQLIntegrityConstraintViolationException e){reply(p,409,"账号已存在或关联约束冲突",null);}
         catch(SQLException|JSONException e){log("用户管理执行失败",e);OperationLogger.failed(actor,"用户管理",logAction,"","db_error","数据库异常");reply(p,500,"操作失败，请检查后台日志和09升级脚本",null);}
     }
-    /** 写操作对应的日志动作名。 */
+
     static String userActionName(String action){
         switch(action){
             case "create":return "新建账号";
@@ -98,7 +98,7 @@ public class UserServlet extends HttpServlet {
             default:return "维护账号";
         }
     }
-    /** 变更摘要：只写关键非敏感字段，密码重置只记“发生过”。 */
+
     static String userSummary(String action,Map<String,String> values){
         if("reset_password".equals(action))return "密码已重置（不记录新旧密码或哈希）";
         if("set_status".equals(action))return "状态改为："+statusName(values.getOrDefault("status",""));

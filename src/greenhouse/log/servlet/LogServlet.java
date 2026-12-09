@@ -22,10 +22,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * /api/logs 日志查询接口（只读，不提供新增/编辑/删除）。
- * 权限：角色1 全局范围；角色2/3 只能查询本人关联记录（后台强制，前端参数无效）。
- */
 public class LogServlet extends HttpServlet {
 
     private static final String ROLE_ADMIN = "1";
@@ -121,7 +117,6 @@ public class LogServlet extends HttpServlet {
         reject(response, 405, "日志为只读模块，不提供新增、编辑与删除");
     }
 
-    /** 打印报表：与列表/CSV 同条件，取全部结果（上限5000）。 */
     private JSONObject report(boolean login, LogQuery query, int scopeUserId)
             throws SQLException, JSONException {
 

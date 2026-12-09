@@ -16,10 +16,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 个人消息数据访问：一次操作持有一条连接，结束时必须调用Db.close()。
- * 查询条件只接受白名单字段，值一律走PreparedStatement占位符。
- */
 public class PersonalMessageDao {
 
     private static final String DB_NAME = "greenhouse_system";
@@ -28,7 +24,6 @@ public class PersonalMessageDao {
             + "recipient_id, send_status, sent_at, read_at, withdrawn_at, "
             + "recipient_deleted, created_at, updated_at";
 
-    /** 收件箱筛选：按关键词、类型、已读状态、时间范围过滤，支持排序与分页。 */
     public MessagePage searchInbox(int recipientId, MessageQuery query) throws SQLException {
         Condition condition = inboxCondition(recipientId, query, true);
 
@@ -45,7 +40,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /** 发件记录筛选：角色1看全量，角色2只看本人创建；支持草稿/已发送状态过滤。 */
     public MessagePage searchOutbox(int senderId, boolean onlyMine, MessageQuery query)
             throws SQLException {
 
@@ -64,10 +58,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 本人可见消息统计：总数、未读、已读及类型分布。
-     * 关键词、类型、时间条件与列表一致；已读状态不参与，因为统计本身要拆分已读与未读。
-     */
     public MessageStats statsInbox(int recipientId, MessageQuery query) throws SQLException {
         Condition condition = inboxCondition(recipientId, query, false);
 
@@ -112,7 +102,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /** 按主键取一条记录，供详情、发送与已读的归属校验使用。 */
     public PersonalMessage findById(long id) throws SQLException {
         String sql = "SELECT " + COLUMNS + " FROM personal_message WHERE id = ?";
 
@@ -130,7 +119,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /** 新建草稿，返回自增主键。发送人由后台会话传入，不接受页面指定。 */
     public long createDraft(int senderId, int recipientId, String title,
                             String content, String messageType) throws SQLException {
 
@@ -161,10 +149,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 发送草稿：只允许把本人的草稿从draft改为sent。
-     * 返回受影响行数，0表示记录不存在、不是草稿或发送人不符。
-     */
     public int sendDraft(long id, int senderId) throws SQLException {
         String sql = "UPDATE personal_message "
                 + "SET send_status = 'sent', sent_at = NOW() "
@@ -184,10 +168,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 标记已读：只允许接收人本人操作，重复调用不改变已读时间。
-     * 返回受影响行数，0表示本来就已读或记录对本人不可见。
-     */
     public int markRead(long id, int recipientId) throws SQLException {
         String sql = "UPDATE personal_message "
                 + "SET read_at = NOW() "
@@ -210,10 +190,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 接收人逻辑删除：只把本人的可见标记置1，源记录保留。
-     * 返回受影响行数，0表示记录对本人不可见或已经删除过。
-     */
     public int deleteForRecipient(long id, int recipientId) throws SQLException {
         String sql = "UPDATE personal_message "
                 + "SET recipient_deleted = 1, updated_at = NOW() "
@@ -236,10 +212,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 撤回：只允许发送人本人（或角色1代为处理）把已发送消息改为withdrawn。
-     * 返回受影响行数，0表示不是已发送状态、发送人不符或已撤回。
-     */
     public int withdraw(long id, int senderId, boolean allSenders) throws SQLException {
         String sql = "UPDATE personal_message "
                 + "SET send_status = 'withdrawn', withdrawn_at = NOW() "
@@ -262,10 +234,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 删除草稿：只允许创建人本人删除自己的草稿，已发送的消息不能走这里。
-     * 返回受影响行数，0表示不是草稿或发送人不符。
-     */
     public int deleteDraft(long id, int senderId) throws SQLException {
         String sql = "DELETE FROM personal_message "
                 + "WHERE id = ? AND sender_id = ? "
@@ -284,11 +252,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 直接生成一条已发送消息，供任务、报警等模块在服务器内部调用。
-     * 不做角色判断（调用方是后台代码），但调用方仍需保证接收人有效。
-     * 返回自增主键。
-     */
     public long createSent(int senderId, int recipientId, String title,
                            String content, String messageType) throws SQLException {
 
@@ -319,11 +282,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 编辑草稿：只有创建人本人能改，且必须是未发送的草稿。
-     * 发送后正文和接收人不能再改，只能走撤回或重新建一条。
-     * 返回受影响行数，0表示不是草稿或发送人不符。
-     */
     public int updateDraft(long id, int senderId, String title, String content,
                            String messageType, int recipientId) throws SQLException {
 
@@ -350,15 +308,10 @@ public class PersonalMessageDao {
         }
     }
 
-    /** 接收人必须是存在的有效账号。 */
     public boolean userExists(int userId) throws SQLException {
         return activeUserExists(userId);
     }
 
-    /**
-     * 有效账号：存在、角色合法、且状态为 active。
-     * 停用（disabled）与已删除（deleted）账号一律视为不可用，收发校验统一走这里。
-     */
     public boolean activeUserExists(int userId) throws SQLException {
         String sql = "SELECT 1 FROM todo_login_user "
                 + "WHERE id = ? AND role_id IN (1, 2, 3) AND status = 'active'";
@@ -377,10 +330,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /**
-     * 按用户名查有效账号 id，供演示数据与系统发送人解析使用，避免写死账号编号。
-     * 找不到返回 null。
-     */
     public Integer findActiveUserIdByUsername(String username) throws SQLException {
         String sql = "SELECT id FROM todo_login_user "
                 + "WHERE username = ? AND role_id IN (1, 2, 3) AND status = 'active' LIMIT 1";
@@ -399,7 +348,6 @@ public class PersonalMessageDao {
         }
     }
 
-    /** 取第一个有效的系统管理员账号作为默认发送人，找不到返回 null。 */
     public Integer findSystemSenderId() throws SQLException {
         String sql = "SELECT id FROM todo_login_user "
                 + "WHERE role_id = 1 AND status = 'active' ORDER BY id LIMIT 1";
@@ -433,10 +381,6 @@ public class PersonalMessageDao {
         return condition;
     }
 
-    /**
-     * 发件统计：当前筛选条件下的总数、草稿、已发送、已撤回及类型分布。
-     * 统计不使用状态筛选，避免只显示某一状态时把分布算错。
-     */
     public org.json.JSONObject statsOutbox(int senderId, boolean onlyMine, MessageQuery query)
             throws SQLException, org.json.JSONException {
 
@@ -548,7 +492,6 @@ public class PersonalMessageDao {
                                         String sortColumn, String sortDirection,
                                         int offset, int pageSize) throws SQLException {
 
-        // 未发送草稿没有 sent_at，按发送时间排序时用创建时间兜底，保证草稿也能稳定排序。
         String orderExpression = "sent_at".equals(sortColumn)
                 ? "COALESCE(sent_at, created_at)" : sortColumn;
 
@@ -608,7 +551,6 @@ public class PersonalMessageDao {
         return timestamp == null ? null : timestamp.toLocalDateTime();
     }
 
-    /** 条件片段与其占位符参数，二者顺序一一对应。 */
     private static final class Condition {
         private String sql = "";
         private final List<Object> params = new ArrayList<>();

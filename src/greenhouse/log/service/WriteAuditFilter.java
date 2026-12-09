@@ -11,12 +11,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Map;
 
-/**
- * 写操作审计：为没有内嵌日志调用的模块补一层统一的操作日志。
- * 只记录 POST（项目约定写操作必须 POST），GET 查询不记录；不读取、不改写响应体。
- * 记录失败只写系统日志，不影响业务请求本身。
- * 已内嵌 OperationLogger 的接口（消息、用户维护）不要重复映射本过滤器，避免重复记录。
- */
 public class WriteAuditFilter implements Filter {
 
     @Override
@@ -61,7 +55,7 @@ public class WriteAuditFilter implements Filter {
                             targetOf(request), targetNameOf(request), result, reason,
                             "HTTP " + status + (action.isEmpty() ? "" : "，action=" + action));
                 } catch (RuntimeException ignored) {
-                    // OperationLogger 内部已兜底，这里再兜一层，任何情况都不影响业务响应。
+
                 }
             }
         }

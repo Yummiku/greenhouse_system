@@ -3,7 +3,6 @@ package greenhouse.log.dao;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** 日志查询条件：字段白名单拼接，值在DAO里走PreparedStatement占位符。 */
 public class LogQuery {
 
     private String keyword = "";
@@ -111,7 +110,6 @@ public class LogQuery {
         return pageSize;
     }
 
-    /** 每页只允许 10 / 20 / 50，其他值按 10 处理。 */
     public void setPageSize(int pageSize) {
         Set<Integer> allowed = new LinkedHashSet<Integer>();
         allowed.add(10);
