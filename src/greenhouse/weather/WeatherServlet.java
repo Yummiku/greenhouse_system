@@ -275,7 +275,8 @@ public class WeatherServlet extends HttpServlet {
         }
     }
 
-    private String apiUrl() {
+    /** 读取本机配置；键不存在时返回 null。 */
+    private String property(String key) {
         try {
             java.util.Properties p = new java.util.Properties();
             String path = getServletContext().getRealPath("/WEB-INF/greenhouse.local.properties");
@@ -284,23 +285,139 @@ public class WeatherServlet extends HttpServlet {
                     java.nio.charset.StandardCharsets.UTF_8)) {
                 p.load(r);
             }
-            String v = p.getProperty("greenhouse.weather.apiUrl", "").trim();
+            String v = p.getProperty(key, "").trim();
             return v.isEmpty() ? null : v;
         } catch (Exception e) {
             return null;
         }
     }
 
+    private String apiUrl() {
+        return property("greenhouse.weather.apiUrl");
+    }
+
+    /**
+     * 请求天气接口并按配置的路径取字段。
+     *
+     * <p>不同服务返回结构差别很大：wttr.in 在 current_condition[0].temp_C，
+     * 和风天气在 now.temp，通用接口直接给 temperature。因此字段路径做成配置项，
+     * 不写死在某一个服务上：
+     *
+     * <pre>
+     * greenhouse.weather.temperaturePath=current_condition[0].temp_C
+     * greenhouse.weather.humidityPath=current_condition[0].humidity
+     * greenhouse.weather.textPath=current_condition[0].weatherDesc[0].value
+     * greenhouse.weather.windPath=current_condition[0].winddir16Point
+     * </pre>
+     */
     private JSONObject callApi(String url) throws Exception {
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(5)).GET().build();
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(8))
+                .header("User-Agent", "greenhouse-system/1.0")
+                .header("Accept", "application/json")
+                .GET().build();
         HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() != 200) throw new IllegalStateException("接口返回 HTTP " + resp.statusCode());
         JSONObject body = new JSONObject(resp.body());
-        if (!body.has("temperature") || !body.has("humidity")) {
-            throw new IllegalStateException("接口返回缺少 temperature/humidity 字段");
+
+        Object temperature = pick(body, property("greenhouse.weather.temperaturePath"), "temperature");
+        Object humidity = pick(body, property("greenhouse.weather.humidityPath"), "humidity");
+        if (temperature == null || humidity == null) {
+            throw new IllegalStateException("接口返回里找不到温度或湿度字段，请检查字段路径配置");
         }
-        return body;
+        Object text = pick(body, property("greenhouse.weather.textPath"), "text");
+        Object wind = pick(body, property("greenhouse.weather.windPath"), "wind");
+        JSONObject out = new JSONObject();
+        out.put("temperature", temperature);
+        out.put("humidity", humidity);
+        out.put("text", text == null ? "—" : translateText(String.valueOf(text)));
+        out.put("wind", wind == null ? "—" : translateWind(String.valueOf(wind)));
+        return out;
+    }
+
+
+    /** wttr.in 等外部源返回英文天气现象，转成中文再入库，避免页面出现英文。 */
+    private static String translateText(String raw) {
+        String v = raw == null ? "" : raw.trim();
+        String lower = v.toLowerCase();
+        java.util.Map<String, String> dict = new java.util.LinkedHashMap<>();
+        dict.put("sunny", "晴");
+        dict.put("clear", "晴");
+        dict.put("partly cloudy", "多云");
+        dict.put("cloudy", "阴");
+        dict.put("overcast", "阴");
+        dict.put("mist", "薄雾");
+        dict.put("fog", "雾");
+        dict.put("haze", "霾");
+        dict.put("smoky haze", "烟霾");
+        dict.put("patchy rain nearby", "零星小雨");
+        dict.put("light drizzle", "毛毛雨");
+        dict.put("light rain", "小雨");
+        dict.put("moderate rain", "中雨");
+        dict.put("heavy rain", "大雨");
+        dict.put("light snow", "小雪");
+        dict.put("moderate snow", "中雪");
+        dict.put("heavy snow", "大雪");
+        dict.put("thundery outbreaks possible", "可能有雷阵雨");
+        dict.put("thunderstorm", "雷阵雨");
+        for (java.util.Map.Entry<String, String> e : dict.entrySet()) {
+            if (lower.contains(e.getKey())) return e.getValue();
+        }
+        return v;
+    }
+
+    private static String translateWind(String raw) {
+        String v = raw == null ? "" : raw.trim().toUpperCase();
+        java.util.Map<String, String> dict = new java.util.HashMap<>();
+        dict.put("N", "北风");
+        dict.put("NE", "东北风");
+        dict.put("E", "东风");
+        dict.put("SE", "东南风");
+        dict.put("S", "南风");
+        dict.put("SW", "西南风");
+        dict.put("W", "西风");
+        dict.put("NW", "西北风");
+        dict.put("NNE", "北偏东风");
+        dict.put("ENE", "东偏北风");
+        dict.put("ESE", "东偏南风");
+        dict.put("SSE", "南偏东风");
+        dict.put("SSW", "南偏西风");
+        dict.put("WSW", "西偏南风");
+        dict.put("WNW", "西偏北风");
+        dict.put("NNW", "北偏西风");
+        return dict.getOrDefault(v, raw);
+    }
+
+    /** 按 a.b[0].c 形式取字段；路径为空时退回同名字段。 */
+    private Object pick(JSONObject body, String path, String fallbackKey) {
+        if (path == null || path.isEmpty()) {
+            Object v = body.opt(fallbackKey);
+            return v == JSONObject.NULL ? null : v;
+        }
+        Object current = body;
+        for (String segment : path.split("\\.")) {
+            if (current == null) return null;
+            String name = segment;
+            int index = -1;
+            int bracket = segment.indexOf('[');
+            if (bracket >= 0) {
+                name = segment.substring(0, bracket);
+                index = Integer.parseInt(segment.substring(bracket + 1, segment.indexOf(']')));
+            }
+            if (current instanceof JSONObject obj) {
+                current = obj.opt(name);
+                if (current == JSONObject.NULL) return null;
+            } else {
+                return null;
+            }
+            if (index >= 0) {
+                if (!(current instanceof JSONArray arr) || index >= arr.length()) return null;
+                current = arr.opt(index);
+                if (current == JSONObject.NULL) return null;
+            }
+        }
+        return current;
     }
 
     private BigDecimal simulatedTemp(long regionId) {
