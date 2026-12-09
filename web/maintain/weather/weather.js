@@ -1,7 +1,11 @@
 (function () {
     'use strict';
 
-    var ctx = document.body.getAttribute('data-ctx') || '';
+    // 项目访问前缀从当前地址取，避免硬编码或取到空串把请求发到根路径
+    var ctx = (function () {
+        var parts = location.pathname.split('/').filter(Boolean);
+        return parts.length > 0 ? '/' + parts[0] : '';
+    })();
     var api = ctx + '/api/weather';
     var state = { page: 1, size: 20, total: 0 };
 

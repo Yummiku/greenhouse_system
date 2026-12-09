@@ -1,7 +1,11 @@
 (function () {
     'use strict';
 
-    var api = '/greenhouse_system/api/collector';
+    var ctx = (function () {
+        var parts = location.pathname.split('/').filter(Boolean);
+        return parts.length > 0 ? '/' + parts[0] : '';
+    })();
+    var api = ctx + '/api/collector';
 
     function $(id) { return document.getElementById(id); }
 

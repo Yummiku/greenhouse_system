@@ -226,6 +226,6 @@
 <section id="env-print-area"></section>
 
 <%@ include file="/home/frame/frame_javascript.jsp" %>
-<script src="<%= request.getContextPath() %>/maintain/environment/environment.js"></script>
+<script src="<%= request.getContextPath() %>/maintain/environment/environment.js?v=20261209"></script>
 </body>
 </html>

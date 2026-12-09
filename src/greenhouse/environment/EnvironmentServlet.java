@@ -38,6 +38,8 @@ public class EnvironmentServlet extends HttpServlet {
     private static final Set<String> ROLES = Set.of("1", "2", "3");
     private static final Set<String> SOURCES = Set.of("real", "simulated", "manual");
     private static final int MAX_REPORT_ROWS = 20000;
+    /** 过期阈值：外部约 2 分钟一条、采集脚本 5 分钟一同步，原来的 10 秒会让卡片一直显示过期。 */
+    private static final int STALE_SECONDS = 900;
     static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @Override
@@ -179,7 +181,7 @@ public class EnvironmentServlet extends HttpServlet {
             long age = sampleTime == null ? -1
                     : Math.max(0, (now.getTime() - sampleTime.getTime()) / 1000);
             card.put("age_seconds", age);
-            card.put("stale", age < 0 || age > 10);
+            card.put("stale", age < 0 || age > STALE_SECONDS);
         }
         return new JSONObject()
                 .put("greenhouse_id", greenhouseId)
@@ -255,7 +257,7 @@ public class EnvironmentServlet extends HttpServlet {
                 long age = sampleTime == null ? -1
                         : Math.max(0, (now.getTime() - sampleTime.getTime()) / 1000);
                 card.put("age_seconds", age);
-                card.put("stale", age < 0 || age > 10);
+                card.put("stale", age < 0 || age > STALE_SECONDS);
             }
             break;
         }

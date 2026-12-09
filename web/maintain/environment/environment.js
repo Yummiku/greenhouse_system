@@ -13,7 +13,7 @@
     const SOURCE_NAMES = {real: "实采", simulated: "模拟", manual: "人工"};
     const SOURCE_BADGE = {real: "env-badge-real", simulated: "env-badge-simulated", manual: "env-badge-manual"};
     const LIVE_INTERVAL = 2000;
-    const STALE_SECONDS = 10;
+    const STALE_SECONDS = 900;   // 15 分钟：外部约 2 分钟一条、脚本 5 分钟一同步，10 秒阈值会一直显示过期
 
     let context = null;
     let metrics = new Map();
@@ -158,13 +158,15 @@
             } else {
                 const sample = card.sample;
                 meta.append(sourceBadge(sample.source));
-                meta.append(element("span", " " + timeText(sample.sample_time)));
+                meta.append(element("span", " 采样 " + timeText(sample.sample_time)));
+                if (sample.received_at) {
+                    meta.append(element("span", " · 同步 " + timeText(sample.received_at)));
+                }
                 const seconds = typeof card.age_seconds === "number" ? card.age_seconds : null;
-                if (card.stale) {
-                    const stale = element("span", " " + (seconds === null ? "过期" : staleText(seconds)));
-                    stale.className = "env-badge env-badge-stale";
-                    meta.append(stale);
-                } else if (seconds !== null) {
+                const stale = element("span", " · " + (card.stale ? "状态 延迟" : "状态 正常"));
+                stale.className = "env-badge " + (card.stale ? "env-badge-stale" : "env-badge-real");
+                meta.append(stale);
+                if (seconds !== null) {
                     meta.append(element("span", " · " + staleText(seconds)));
                 }
             }

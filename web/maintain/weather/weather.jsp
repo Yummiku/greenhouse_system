@@ -149,6 +149,7 @@
 </div>
 
 <%@ include file="/home/frame/frame_footer.jsp" %>
+<%@ include file="/home/frame/frame_javascript.jsp" %>
 <script src="<%=request.getContextPath()%>/maintain/weather/weather.js"></script>
 </body>
 </html>
