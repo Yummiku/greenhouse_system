@@ -15,10 +15,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 登录日志与操作日志的数据访问。
- * 查询范围由 scopeUserId 控制：0 = 全量（仅系统管理员），>0 = 只看该用户ID关联记录。
- */
 public class LogDao {
 
     private static final String DB_NAME = "greenhouse_system";
@@ -26,7 +22,6 @@ public class LogDao {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter DATE_ONLY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-    /** 写入一条登录日志。失败由调用方兜底，不在此抛给页面。 */
     public void insertLogin(String usernameAttempt, Integer userId, String result,
                             String reasonCode, String source, String ip, String client)
             throws SQLException {
@@ -58,7 +53,6 @@ public class LogDao {
         }
     }
 
-    /** 写入一条操作日志。 */
     public void insertOperation(Integer operatorId, String operatorName, Integer roleId,
                                 String module, String action, String targetId, String targetName,
                                 String result, String reasonCode, String summary, String traceId)
@@ -91,8 +85,6 @@ public class LogDao {
             db.close();
         }
     }
-
-    // ==================== 登录日志 ====================
 
     public JSONObject searchLogin(LogQuery query, int scopeUserId)
             throws SQLException, JSONException {
@@ -177,7 +169,6 @@ public class LogDao {
         }
     }
 
-    /** 按天统计登录成功/失败，缺数据的日期补0，返回从起始日到结束日的连续序列。 */
     public JSONArray loginTrend(LogQuery query, int scopeUserId)
             throws SQLException, JSONException {
 
@@ -228,8 +219,6 @@ public class LogDao {
             db.close();
         }
     }
-
-    // ==================== 操作日志 ====================
 
     public JSONObject searchOperation(LogQuery query, int scopeUserId)
             throws SQLException, JSONException {
@@ -356,9 +345,6 @@ public class LogDao {
         }
     }
 
-    // ==================== 聚合指标（集成驾驶舱） ====================
-
-    /** 账号总量与状态分布（未删除账号计有效）。 */
     public JSONObject accountStat() throws SQLException, JSONException {
         String sql = "SELECT COUNT(*) AS total,"
                 + " SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active,"
@@ -395,7 +381,6 @@ public class LogDao {
         }
     }
 
-    /** 个人消息总量与今日新增（只统计数量，不返回正文）。 */
     public JSONObject messageStat() throws SQLException, JSONException {
         String sql = "SELECT COUNT(*) AS total,"
                 + " SUM(CASE WHEN created_at >= CURDATE() THEN 1 ELSE 0 END) AS today,"
@@ -421,8 +406,6 @@ public class LogDao {
             db.close();
         }
     }
-
-    // ==================== 条件与工具 ====================
 
     private Condition loginCondition(LogQuery query, int scopeUserId) {
         Condition condition = new Condition();
@@ -564,7 +547,6 @@ public class LogDao {
         }
     }
 
-    /** 只存 " WHERE ..." 片段与对应参数，避免把条件拼进 SELECT 造成重复或语法错。 */
     private static final class Condition {
         private String sql = "";
         private final List<Object> values = new ArrayList<Object>();

@@ -5,7 +5,7 @@
     var formStatus = document.getElementById("message_form_status");
     var titleInput = document.getElementById("message_title");
     var typeSelect = document.getElementById("message_type");
-    var recipientInput = document.getElementById("message_recipient");
+    var recipientSelect = document.getElementById("message_recipient");
     var contentInput = document.getElementById("message_content");
     var refreshButton = document.getElementById("message_outbox_refresh");
     var outboxStatus = document.getElementById("message_outbox_status");
@@ -39,6 +39,8 @@
     var lastTotal = 0;
     /** 0 表示新建；大于 0 表示正在编辑的草稿编号。 */
     var editingId = 0;
+    var recipientLoaded = false;
+    var recipientLoading = false;
     var TYPE_LABELS = { notice: "通知", task: "任务", system: "系统" };
 
     function showFailure(target, message) {
@@ -114,12 +116,64 @@
         }
     }
 
+    /**
+     * 拉取启用账号作为接收人选项。接口返回 id + display_name，
+     * 提交时仍只传 id；停用账号不会出现在新建列表里。
+     */
+    async function loadRecipients() {
+        if (recipientLoaded || recipientLoading || !recipientSelect) return;
+        recipientLoading = true;
+        var previousValue = recipientSelect.value;
+        recipientSelect.disabled = true;
+        try {
+            if (!window.GHApi) {
+                throw new Error("公共请求工具未加载，请检查脚本引用顺序");
+            }
+            var result = await window.GHApi.get("/api/users", { action: "options" });
+            var items = (result.data && result.data.items) || [];
+            recipientSelect.innerHTML = "";
+            recipientSelect.add(new Option("请选择接收人", ""));
+            items.forEach(function (user) {
+                var id = String(user.id);
+                var name = user.display_name || ("账号 " + id);
+                recipientSelect.add(new Option(name + "（ID " + id + "）", id));
+            });
+            recipientLoaded = true;
+            if (previousValue) {
+                ensureRecipientOption(previousValue, "ID " + previousValue);
+                recipientSelect.value = previousValue;
+            }
+        } catch (error) {
+            showFailure(formStatus, "接收人列表加载失败：" + (error.message || "请稍后重试。"));
+        } finally {
+            recipientLoading = false;
+            recipientSelect.disabled = false;
+        }
+    }
+
+    /** 编辑旧草稿时，原接收人可能已停用，保留一个可见选项避免下拉变空。 */
+    function ensureRecipientOption(id, label) {
+        if (!recipientSelect || !id) return;
+        var value = String(id);
+        for (var i = 0; i < recipientSelect.options.length; i++) {
+            if (recipientSelect.options[i].value === value) return;
+        }
+        recipientSelect.add(new Option(label, value));
+    }
+
     /** 打开编辑弹窗：只有草稿行会调用，发送后的消息不提供编辑入口。 */
-    function openEditor(message) {
+    async function openEditor(message) {
         editingId = message.id;
+        await loadRecipients();
         titleInput.value = message.title || "";
         typeSelect.value = message.messageType || "notice";
-        recipientInput.value = message.recipientId == null ? "" : String(message.recipientId);
+        if (message.recipientId == null) {
+            recipientSelect.value = "";
+        } else {
+            ensureRecipientOption(message.recipientId,
+                    "ID " + message.recipientId + (recipientLoaded ? "（已停用）" : ""));
+            recipientSelect.value = String(message.recipientId);
+        }
         contentInput.value = message.content || "";
         formStatus.textContent = "";
         if (modalTitle) {
@@ -285,7 +339,7 @@
         var title = titleInput.value.trim();
         var messageType = typeSelect.value;
         var content = contentInput.value.trim();
-        var recipientId = recipientInput.value.trim();
+        var recipientId = recipientSelect.value.trim();
 
         if (title === "") {
             showFailure(formStatus, "请填写消息标题。");
@@ -293,8 +347,8 @@
             return;
         }
         if (!/^\d+$/.test(recipientId) || Number(recipientId) <= 0) {
-            showFailure(formStatus, "请填写有效的接收人ID。");
-            recipientInput.focus();
+            showFailure(formStatus, "请选择有效的接收人。");
+            recipientSelect.focus();
             return;
         }
 
@@ -442,10 +496,11 @@
     }
 
     if (newDraftButton) {
-        newDraftButton.addEventListener("click", function () {
+        newDraftButton.addEventListener("click", async function () {
             editingId = 0;
+            await loadRecipients();
             titleInput.value = "";
-            recipientInput.value = "";
+            recipientSelect.value = "";
             contentInput.value = "";
             formStatus.textContent = "";
             if (modalTitle) {

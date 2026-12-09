@@ -27,9 +27,9 @@
 
       <%@ include file="/home/frame/frame_page_header.jsp" %>
 
-      <div class="portlet light bordered">
+      <div class="portlet light bordered tech-filter">
         <div class="portlet-body">
-          <div class="row">
+          <div class="row tech-row">
             <div class="col-md-3">
               <label>起始日期</label>
               <input type="date" id="dash_start" class="form-control">
@@ -47,7 +47,7 @@
         </div>
       </div>
 
-      <div class="row">
+      <div class="row tech-row">
         <div class="col-md-3">
           <div class="tech-card is-ok">
             <div class="tech-card-label">成功登录次数</div>
@@ -140,3 +140,4 @@
 <script src="<%= request.getContextPath() %>/maintain/dashboard/my_dashboard.js"></script>
 </body>
 </html>
+
