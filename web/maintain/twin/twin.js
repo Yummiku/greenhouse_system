@@ -271,7 +271,7 @@
             const data=await api({action:"dashboard",greenhouse_id:state.selected.id,metric_type:m.code,days});
             if(epoch!==state.epoch||request!==state.detailEpoch)return;
             const card=data.latest;
-            const matched=card&&card.has_data&&state.selected.status==='enabled'&&state.devices.some(d=>String(d.greenhouse_id)===String(state.selected.id)&&String(d.device_pk)===String(card.sample.device_pk)&&d.metric_type===m.code&&d.device_type!=='control');
+            const matched=card&&card.has_data&&state.selected.status==='enabled'&&state.devices.some(d=>String(d.greenhouse_id)===String(state.selected.id)&&String(d.device_pk)===String(card.sample.device_pk)&&d.metric_type===m.code&&d.device_type==='sensor'&&d.sampling_allowed===true&&d.unit===card.sample.unit);
             const s=matched?card.sample:null;
             $("detail-value").textContent=s?value(s.value):"—";$("detail-source").textContent=s?(SOURCE[s.source]||"来源未标注"):"暂无采样";
             meta([["采样时间",s?s.sample_time:"暂无记录"],["接收入库",s?s.received_at:"—"],["设备编号",s?s.device_code:"未确认"],["设备名称",s?s.device_name:"未确认"],["数据时效",s?(card.stale?"后端判定数据陈旧，不等于设备离线":"沿用后端时效判定"):"暂无数据"]]);

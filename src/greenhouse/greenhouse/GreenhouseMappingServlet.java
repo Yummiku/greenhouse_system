@@ -52,18 +52,10 @@ public class GreenhouseMappingServlet extends HttpServlet {
               List.of(id));
       for (int i = 0; i < devices.length(); i++) {
         JSONObject d = devices.getJSONObject(i);
-        boolean sensor = "sensor".equals(d.optString("device_type"));
-        d.put(
-            "sampling_allowed",
-            "enabled".equals(house.getString("status"))
-                && sensor
-                && Set.of(
-                        "air_temperature",
-                        "air_humidity",
-                        "soil_temperature",
-                        "soil_moisture",
-                        "illuminance")
-                    .contains(d.optString("metric_type")));
+        String reason = MappingSamplingPolicy.reason(house.getString("status"),
+            d.optString("device_type"), d.optString("metric_type"), d.optString("unit"));
+        d.put("sampling_allowed", reason.isEmpty());
+        d.put("sampling_reason", reason);
         d.put("position_basis", "示意位置，未采集实际安装坐标");
       }
       c.commit();

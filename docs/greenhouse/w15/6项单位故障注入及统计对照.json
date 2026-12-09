@@ -1,0 +1,59 @@
+{
+  "environment": "第15周基线1d923b0+本轮修复；故障注入仅专用QA设备，已恢复标准单位",
+  "records": [
+    {
+      "time": "2026-12-09T09:24:24.563887+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "QA错误单位映射明确禁止",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-09T09:24:24.574229+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "QA错误单位上传被采样入口拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "设备单位与指标单位不一致，请检查设备关联数据"
+    },
+    {
+      "time": "2026-12-09T09:24:25.041071+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "恢复单位后可采样",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "当前档案映射"
+    },
+    {
+      "time": "2026-12-09T09:24:25.567272+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "档案统计与未删除列表范围一致",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "counts match"
+    },
+    {
+      "time": "2026-12-09T09:24:25.980403+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "设备当前绑定统计一致",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "binding counts match"
+    },
+    {
+      "time": "2026-12-09T09:24:26.460482+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "当前种植批次数统计一致",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "crop counts match"
+    }
+  ]
+}
