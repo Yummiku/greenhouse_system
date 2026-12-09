@@ -98,5 +98,6 @@
 
 <%@ include file="/home/frame/frame_footer.jsp" %>
 <script src="<%=request.getContextPath()%>/maintain/collector/task.js?v=20261209"></script>
+<%@ include file="/home/frame/frame_javascript.jsp" %>
 </body>
 </html>
