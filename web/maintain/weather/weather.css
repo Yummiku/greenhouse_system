@@ -1,0 +1,18 @@
+.weather-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.weather-toolbar label { margin: 0; font-weight: normal; }
+.weather-hint { color: #666; font-size: 12px; }
+.weather-region-box { margin-top: 8px; }
+.weather-region-box summary { cursor: pointer; color: #1b5e20; margin-bottom: 8px; }
+.weather-region-box form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.weather-filter { margin-bottom: 10px; }
+.weather-table { margin-bottom: 8px; font-size: 13px; }
+.weather-table th { background: #f5f7f5; white-space: nowrap; }
+.weather-pager { display: flex; align-items: center; gap: 10px; }
+.weather-stat { display: flex; flex-wrap: wrap; gap: 12px; }
+.weather-card { border: 1px solid #dfe6df; border-radius: 6px; padding: 10px 14px; min-width: 240px; background: #fbfdfb; }
+.weather-card-title { font-weight: 600; color: #1b5e20; margin-bottom: 4px; }
+.weather-card-body { font-size: 13px; color: #444; }
+@media print {
+  .page-header, .page-sidebar, .weather-toolbar, .weather-filter, .weather-pager,
+  #weather-test-form, .weather-region-box { display: none !important; }
+}

@@ -50,9 +50,23 @@ public final class ExternalSamplePuller {
     public static void main(String[] args) {
         try {
             run(args);
+        } catch (PlatformSessionExpired e) {
+            // 退出码 2：需要重新登录。定时任务据此提示人工续期，不当成“没有数据”。
+            System.err.println("RESULT session=expired");
+            System.err.println("需要重新登录：" + e.getMessage());
+            System.exit(2);
         } catch (Exception e) {
-            System.err.println("失败：" + e.getMessage());
+            // 异常消息可能为 null（例如连接被拒），必须带上异常类型，否则日志只有“失败：null”。
+            String detail = e.getMessage();
+            System.err.println("失败：" + e.getClass().getSimpleName() + (detail == null ? "" : " - " + detail));
             System.exit(1);
+        }
+    }
+
+    /** 平台会话失效（返回登录页或非 JSON）。单独一类，便于上层区分。 */
+    static final class PlatformSessionExpired extends RuntimeException {
+        PlatformSessionExpired(String message) {
+            super(message);
         }
     }
 
@@ -99,6 +113,15 @@ public final class ExternalSamplePuller {
             Object rawTime = pick(body, timeExpr);
             if (rawValue == null || rawTime == null) {
                 if (i == 0) {
+                    // 平台在该查询区间没有数据时会返回空数组，这不是字段映射错误，按 0 条处理。
+                    String head = valuePath.contains(".")
+                            ? valuePath.substring(0, valuePath.indexOf('.')) : valuePath;
+                    int bracket = head.indexOf('[');
+                    String arrayName = bracket > 0 ? head.substring(0, bracket) : head;
+                    JSONArray listing = arrayName.isEmpty() ? null : body.optJSONArray(arrayName);
+                    if (listing != null && listing.length() == 0) {
+                        break;
+                    }
                     throw new IllegalStateException("响应里找不到 " + valueExpr + " / " + timeExpr
                             + "，请核对字段映射；不会用默认值代替真实读数");
                 }
@@ -124,6 +147,11 @@ public final class ExternalSamplePuller {
         System.out.println("平台=" + platform + " 设备=" + deviceCode + " 指标=" + metricType
                 + (unit.isEmpty() ? "" : " 单位=" + unit) + " 条数=" + samples.length());
         rows.forEach(row -> System.out.println("  读数 " + row));
+        if (samples.length() == 0) {
+            // 该查询区间平台无数据：按成功处理，不提交空报文。
+            System.out.println("RESULT accepted=0 duplicated=0 rejected=0");
+            return;
+        }
         System.out.println("首条 sample_key=" + samples.getJSONObject(0).getString("sample_key"));
 
         JSONObject payload = new JSONObject()
@@ -139,24 +167,50 @@ public final class ExternalSamplePuller {
 
         String ingestUrl = required(config, "ingest_url");
         String collectorKey = required(config, "collector_key");
-        JSONObject result = post(ingestUrl, collectorKey, payload);
-        System.out.println("上传结果：" + result);
 
-        JSONObject data = result.optJSONObject("data");
-        if (data == null) {
-            throw new IllegalStateException("采集入口未返回 data：" + result);
-        }
-        System.out.println("计数：accepted=" + data.optInt("accepted")
-                + " duplicated=" + data.optInt("duplicated")
-                + " rejected=" + data.optInt("rejected"));
-        JSONArray items = data.optJSONArray("items");
-        if (items != null) {
-            for (int i = 0; i < items.length(); i++) {
-                System.out.println("  回执 " + items.getJSONObject(i));
+        // 采集入口单批上限 200 条，超出需分批提交；每批结果分别打印并汇总。
+        int batchSize = Math.min(200, Math.max(1, config.optInt("batch_size", 200)));
+        int accepted = 0;
+        int duplicated = 0;
+        int rejected = 0;
+        for (int start = 0; start < samples.length(); start += batchSize) {
+            int end = Math.min(samples.length(), start + batchSize);
+            JSONArray chunk = new JSONArray();
+            for (int i = start; i < end; i++) {
+                chunk.put(samples.getJSONObject(i));
+            }
+            JSONObject batchPayload = new JSONObject()
+                    .put("greenhouse_id", greenhouseId)
+                    .put("device_pk", devicePk)
+                    .put("source", source)
+                    .put("samples", chunk);
+            JSONObject result = post(ingestUrl, collectorKey, batchPayload);
+            JSONObject data = result.optJSONObject("data");
+            if (data == null) {
+                throw new IllegalStateException("采集入口未返回 data：" + result);
+            }
+            accepted += data.optInt("accepted");
+            duplicated += data.optInt("duplicated");
+            rejected += data.optInt("rejected");
+            System.out.println("  批次 " + (start / batchSize + 1) + "（" + chunk.length()
+                    + " 条）：accepted=" + data.optInt("accepted")
+                    + " duplicated=" + data.optInt("duplicated")
+                    + " rejected=" + data.optInt("rejected"));
+            JSONArray items = data.optJSONArray("items");
+            if (items != null && data.optInt("rejected") > 0) {
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject item = items.getJSONObject(i);
+                    if ("rejected".equals(item.optString("ingest_status"))) {
+                        System.out.println("    拒收 " + item);
+                    }
+                }
             }
         }
-        if (data.optInt("accepted") + data.optInt("duplicated") == 0) {
-            throw new IllegalStateException("本条真实样本未被系统接收，请看上面的逐条原因");
+        System.out.println("合计：accepted=" + accepted + " duplicated=" + duplicated + " rejected=" + rejected);
+        // 机器可读结果行（纯 ASCII），供定时任务在任意控制台编码下解析。
+        System.out.println("RESULT accepted=" + accepted + " duplicated=" + duplicated + " rejected=" + rejected);
+        if (accepted + duplicated == 0) {
+            throw new IllegalStateException("本批真实样本全部未被系统接收");
         }
     }
 
@@ -201,6 +255,13 @@ public final class ExternalSamplePuller {
         }
 
         HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() == 301 || response.statusCode() == 302
+                || response.statusCode() == 303 || response.statusCode() == 307
+                || response.statusCode() == 308 || response.statusCode() == 401
+                || response.statusCode() == 403) {
+            // 平台把未登录请求重定向到登录页，属于会话失效，不是“没有数据”。
+            throw new PlatformSessionExpired("平台返回 HTTP " + response.statusCode() + "，会话已失效");
+        }
         if (response.statusCode() / 100 != 2) {
             throw new IOException("平台返回 HTTP " + response.statusCode() + "：" + brief(response.body()));
         }
@@ -208,7 +269,17 @@ public final class ExternalSamplePuller {
         if (text == null || text.isBlank()) {
             throw new IOException("平台返回空响应");
         }
-        return new JSONObject(text);
+        String head = text.trim();
+        // 平台把会话失效的用户踢回登录页：返回的是 HTML，不是 JSON。
+        // 必须显式区分“需要重新登录”和“没有数据”，不能混成一个失败。
+        if (head.startsWith("<") || head.contains("j_spring_security_check") || head.contains("code.jsp")) {
+            throw new PlatformSessionExpired("平台返回登录页，会话已失效");
+        }
+        try {
+            return new JSONObject(text);
+        } catch (JSONException e) {
+            throw new PlatformSessionExpired("平台响应不是合法 JSON，疑似会话失效：" + brief(text));
+        }
     }
 
     private static JSONObject post(String url, String collectorKey, JSONObject payload) throws Exception {

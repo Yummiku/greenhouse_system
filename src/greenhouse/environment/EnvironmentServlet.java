@@ -325,9 +325,27 @@ public class EnvironmentServlet extends HttpServlet {
                         .format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                 + ":" + Integer.toHexString(ThreadLocalRandom.current().nextInt(0x1000, 0xFFFF));
         // 只落入人工来源；服务端固定 source=manual，页面无法冒充实采或模拟数据。
-        long id = dao.insertSample(c, sampleKey, greenhouseId, devicePk, metric.code(), value,
-                metric.unit(), sampleTime, "manual", operatorId(user));
-        return new JSONObject().put("id", id).put("sample_key", sampleKey).put("source", "manual");
+        // 第15周：人工新增与采集入口一样登记报警任务，登记失败必须回滚，避免“保存成功却没判定”。
+        long id;
+        boolean enqueued;
+        boolean originalAutoCommit = c.getAutoCommit();
+        try {
+            c.setAutoCommit(false);
+            id = dao.insertSample(c, sampleKey, greenhouseId, devicePk, metric.code(), value,
+                    metric.unit(), sampleTime, "manual", operatorId(user));
+            enqueued = AlarmBridge.enqueue(c, id);
+            c.commit();
+        } catch (SQLException | RuntimeException e) {
+            c.rollback();
+            throw e;
+        } finally {
+            c.setAutoCommit(originalAutoCommit);
+        }
+        String alarmStatus = enqueued
+                ? AlarmBridge.process(getServletContext(), id)
+                : AlarmBridge.NOT_READY;
+        return new JSONObject().put("id", id).put("sample_key", sampleKey).put("source", "manual")
+                .put("alarm_status", alarmStatus);
     }
 
     private JSONObject update(Connection c, EnvironmentDao dao, HttpServletRequest q, Map<?, ?> user)
@@ -362,8 +380,10 @@ public class EnvironmentServlet extends HttpServlet {
         } finally {
             c.setAutoCommit(true);
         }
+        // 第15周：人工更正只改当前记录并留审计，不回算历史事件；需要重判时由报警侧按新样本处理。
         return new JSONObject().put("id", id).put("old_value", oldValue)
-                .put("new_value", newValue).put("reason", reason);
+                .put("new_value", newValue).put("reason", reason)
+                .put("alarm_status", "NOT_RECALCULATED");
     }
 
     private JSONObject delete(Connection c, EnvironmentDao dao, HttpServletRequest q, Map<?, ?> user)
@@ -381,7 +401,9 @@ public class EnvironmentServlet extends HttpServlet {
         if (dao.deleteManual(c, id, operatorId(user), reason) == 0) {
             throw new IllegalArgumentException("记录不存在或不是人工记录");
         }
-        return new JSONObject().put("id", id).put("reason", reason);
+        // 第15周：人工删除只做逻辑删除并留原因，已有关联事件保持原样，不回算历史。
+        return new JSONObject().put("id", id).put("reason", reason)
+                .put("alarm_status", "NOT_RECALCULATED");
     }
 
     // ------------------------------------------------------------------ 参数与校验

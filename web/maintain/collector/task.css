@@ -1,0 +1,9 @@
+.task-cards { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.task-card { border: 1px solid #dfe6df; border-radius: 6px; padding: 10px 14px; min-width: 220px; background: #fbfdfb; }
+.task-card-title { font-weight: 600; color: #1b5e20; margin-bottom: 4px; }
+.task-card-body { font-size: 13px; color: #444; }
+.task-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.task-hint { color: #666; font-size: 12px; }
+.task-filter { margin-bottom: 10px; }
+.task-table { margin-bottom: 8px; font-size: 13px; }
+.task-table th { background: #f5f7f5; white-space: nowrap; }
