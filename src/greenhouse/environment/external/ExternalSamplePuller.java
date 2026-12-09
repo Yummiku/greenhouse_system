@@ -144,6 +144,16 @@ public final class ExternalSamplePuller {
             rows.add(sampleTimeText + " = " + value + unit);
         }
 
+        // 给调度脚本用的纯 ASCII 行：本次实际取到的采样时间范围，便于推进水位
+        String rangeFrom = "";
+        String rangeTo = "";
+        for (int k = 0; k < samples.length(); k++) {
+            String ts = samples.getJSONObject(k).getString("sample_time");
+            if (rangeFrom.isEmpty() || ts.compareTo(rangeFrom) < 0) rangeFrom = ts;
+            if (rangeTo.isEmpty() || ts.compareTo(rangeTo) > 0) rangeTo = ts;
+        }
+        System.out.println("RANGE from=" + rangeFrom + " to=" + rangeTo);
+
         System.out.println("平台=" + platform + " 设备=" + deviceCode + " 指标=" + metricType
                 + (unit.isEmpty() ? "" : " 单位=" + unit) + " 条数=" + samples.length());
         rows.forEach(row -> System.out.println("  读数 " + row));

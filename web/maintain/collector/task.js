@@ -54,6 +54,29 @@
         }
     }
 
+    function loadStatus() {
+        return request('status').then(function (d) {
+            var box = $('run-status');
+            if (!box) { return; }
+            box.className = 'task-status' + (d.need_renewal ? ' is-warn' : '');
+            var parts = [
+                '最近尝试：' + (d.last_attempt_at || '无') + '（' + statusText(d.last_status) + '）',
+                '最近成功：' + (d.last_success_at || '无')
+            ];
+            if (d.last_message) { parts.push('说明：' + d.last_message); }
+            box.textContent = parts.join('　');
+            if (d.need_renewal) {
+                var tip = document.createElement('div');
+                tip.className = 'task-renew';
+                tip.textContent = d.renew_hint || '平台会话已失效，需要人工续期。';
+                box.appendChild(tip);
+            }
+        }).catch(function (e) {
+            var box = $('run-status');
+            if (box) { box.textContent = '运行状态读取失败：' + e.message; }
+        });
+    }
+
     function loadSummary() {
         return request('summary').then(function (d) {
             var box = $('task-summary');
@@ -149,7 +172,8 @@
 
     function bind() {
         $('task-refresh').addEventListener('click', function () {
-            Promise.all([loadSummary(), loadTasks(), loadRuns()]).catch(function (e) { msg('刷新失败：' + e.message); });
+            Promise.all([loadSummary(), loadTasks(), loadRuns(), loadStatus()])
+                .catch(function (e) { msg('刷新失败：' + e.message); });
         });
         $('run-refresh').addEventListener('click', function () {
             loadRuns().catch(function (e) { msg('查询失败：' + e.message); });
@@ -163,7 +187,7 @@
     }
 
     bind();
-    Promise.all([loadSummary(), loadTasks()]).then(function () {
+    Promise.all([loadSummary(), loadTasks(), loadStatus()]).then(function () {
         return loadRuns();
     }).then(function () {
         msg('采集任务已加载。');

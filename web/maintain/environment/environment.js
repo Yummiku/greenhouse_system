@@ -154,7 +154,7 @@
             const meta = element("div");
             meta.className = "env-meta";
             if (!card.has_data) {
-                meta.textContent = "暂无该指标的采样记录";
+                meta.textContent = "暂无数据";
             } else {
                 const sample = card.sample;
                 meta.append(sourceBadge(sample.source));
@@ -403,11 +403,14 @@
         if (!window.confirm("确认删除这条人工采样记录？\n" + label)) return;
         show("正在删除……");
         try {
-            await post("delete", {id: row.id});
+            const removed = await post("delete", {id: row.id});
             await load();
             await loadLatest();
             await loadStats(true);
-            show("删除成功：记录已从当前列表移除，后台保留原记录与删除人时间。");
+            const notice = removed && removed.data && removed.data.alarm_notice;
+            show(notice
+                    ? "删除成功。这条是该指标当前最新记录，报警判定改为「等待新的有效采样」，已有事件不重算。"
+                    : "删除成功：记录已从当前列表移除，后台保留原记录与删除人时间。");
         } catch (error) {
             show("删除失败：" + error.message);
         }
@@ -741,12 +744,19 @@
             const editing = Boolean(data.id);
             $("env-save").disabled = true;
             try {
-                await post(editing ? "update" : "create", data);
+                const saved = await post(editing ? "update" : "create", data);
                 $("env-editor").close();
                 await load();
                 await loadLatest();
                 await loadStats(true);
-                show(editing ? "更正已保存，详情里可以看到原值与新值。" : "人工测试记录已保存（来源：人工）。");
+                const notice = saved && saved.data && saved.data.alarm_notice;
+                if (editing) {
+                    show(notice
+                            ? "更正已保存，原值保留在修改记录里。这条是该指标当前最新记录，报警判定改为「等待新的有效采样」，已有事件不重算。"
+                            : "更正已保存，详情里可以看到原值与新值。");
+                } else {
+                    show("人工测试记录已保存（来源：人工）。");
+                }
             } catch (error) {
                 $("env-form-message").textContent = error.message;
             } finally {

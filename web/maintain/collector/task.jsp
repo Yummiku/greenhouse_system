@@ -24,6 +24,8 @@
 
       <p id="task-message" role="status" aria-live="polite">正在加载采集任务……</p>
 
+      <div id="run-status" class="task-status" role="status" aria-live="polite"></div>
+
       <section class="portlet light bordered">
         <div class="portlet-title">
           <div class="caption">

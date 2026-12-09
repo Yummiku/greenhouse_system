@@ -7,3 +7,19 @@
 .task-filter { margin-bottom: 10px; }
 .task-table { margin-bottom: 8px; font-size: 13px; }
 .task-table th { background: #f5f7f5; white-space: nowrap; }
+
+.task-status {
+  background: #f3f8f3;
+  border: 1px solid #dfe6df;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 10px 20px 0;
+  font-size: 13px;
+  color: #333;
+}
+.task-status.is-warn {
+  background: #fff4f4;
+  border-color: #f0c9c9;
+  color: #8a1f1f;
+}
+.task-renew { margin-top: 6px; font-weight: 600; }

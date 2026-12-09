@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.io.Writer;
 import java.math.BigDecimal;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Timestamp;
@@ -380,10 +382,14 @@ public class EnvironmentServlet extends HttpServlet {
         } finally {
             c.setAutoCommit(true);
         }
-        // 第15周：人工更正只改当前记录并留审计，不回算历史事件；需要重判时由报警侧按新样本处理。
-        return new JSONObject().put("id", id).put("old_value", oldValue)
+        // 第15周：人工更正只改当前记录并留审计，不回算历史事件。
+        // 若改的是该指标当前最新一条，判定依据已失效，明确提示等待新的有效采样，不拿旧值冒充正常。
+        boolean latest = isLatestSample(c, id, sample.getLong("greenhouse_id"), sample.getString("metric_type"));
+        JSONObject result = new JSONObject().put("id", id).put("old_value", oldValue)
                 .put("new_value", newValue).put("reason", reason)
                 .put("alarm_status", "NOT_RECALCULATED");
+        if (latest) result.put("alarm_notice", "等待新的有效采样");
+        return result;
     }
 
     private JSONObject delete(Connection c, EnvironmentDao dao, HttpServletRequest q, Map<?, ?> user)
@@ -398,12 +404,30 @@ public class EnvironmentServlet extends HttpServlet {
         if (!"manual".equals(sample.getString("source"))) {
             throw new IllegalArgumentException("实采与模拟数据不可删除，避免原始记录被抹除");
         }
+        // 第15周：人工删除只做逻辑删除并留原因，已有关联事件保持原样，不回算历史。
+        // 是否“当前最新”要在删除之前判断，删完再查就不算数了。
+        boolean latest = isLatestSample(c, id, sample.getLong("greenhouse_id"), sample.getString("metric_type"));
         if (dao.deleteManual(c, id, operatorId(user), reason) == 0) {
             throw new IllegalArgumentException("记录不存在或不是人工记录");
         }
-        // 第15周：人工删除只做逻辑删除并留原因，已有关联事件保持原样，不回算历史。
-        return new JSONObject().put("id", id).put("reason", reason)
+        JSONObject result = new JSONObject().put("id", id).put("reason", reason)
                 .put("alarm_status", "NOT_RECALCULATED");
+        if (latest) result.put("alarm_notice", "等待新的有效采样");
+        return result;
+    }
+
+    /** 该记录是否为这个大棚 + 指标当前最新一条（判定依据是否还成立）。 */
+    private boolean isLatestSample(Connection c, long id, long greenhouseId, String metricType)
+            throws SQLException {
+        try (PreparedStatement s = c.prepareStatement(
+                "SELECT id FROM environment_sample WHERE greenhouse_id=? AND metric_type=? AND is_deleted=0 "
+                        + "ORDER BY sample_time DESC, id DESC LIMIT 1")) {
+            s.setLong(1, greenhouseId);
+            s.setString(2, metricType);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next() && r.getLong(1) == id;
+            }
+        }
     }
 
     // ------------------------------------------------------------------ 参数与校验

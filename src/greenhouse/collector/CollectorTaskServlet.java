@@ -75,6 +75,7 @@ public class CollectorTaskServlet extends HttpServlet {
                 case "delete-task" -> reply(p, 200, "已删除", deleteTask(c, q));
                 case "runs" -> reply(p, 200, "成功", runs(c, q));
                 case "summary" -> reply(p, 200, "成功", summary(c));
+                case "status" -> reply(p, 200, "成功", status(c));
                 case "run-now" -> reply(p, 200, "已触发", runNow(role));
                 default -> reply(p, 400, "未知操作", null);
             }
@@ -244,6 +245,51 @@ public class CollectorTaskServlet extends HttpServlet {
         return new JSONObject().put("rows", rows);
     }
 
+    /**
+     * 采集运行状态：最近一次尝试、最近一次成功、最近失败原因，以及是否需要在平台重新登录。
+     * 判定依据是 collector_run，不读文件，避免页面和脚本各说各话。
+     */
+    private JSONObject status(Connection c) throws SQLException, JSONException {
+        String lastStatus = null, lastAt = null, lastMessage = null, lastSuccessAt = null;
+        int recentErrors = 0;
+        try (PreparedStatement s = c.prepareStatement(
+                "SELECT status, started_at, message FROM collector_run ORDER BY started_at DESC, id DESC LIMIT 1");
+                ResultSet r = s.executeQuery()) {
+            if (r.next()) {
+                lastStatus = r.getString("status");
+                lastAt = str(r.getTimestamp("started_at"));
+                lastMessage = r.getString("message");
+            }
+        }
+        try (PreparedStatement s = c.prepareStatement(
+                "SELECT MAX(finished_at) FROM collector_run WHERE status='success'");
+                ResultSet r = s.executeQuery()) {
+            if (r.next()) {
+                lastSuccessAt = str(r.getTimestamp(1));
+            }
+        }
+        try (PreparedStatement s = c.prepareStatement(
+                "SELECT COUNT(*) FROM collector_run WHERE status IN ('session_expired','failed') AND started_at >= ?")) {
+            s.setTimestamp(1, Timestamp.valueOf(LocalDateTime.now().minusHours(2)));
+            try (ResultSet r = s.executeQuery()) {
+                r.next();
+                recentErrors = r.getInt(1);
+            }
+        }
+        boolean needRenewal = lastStatus != null
+                && ("session_expired".equals(lastStatus) || ("failed".equals(lastStatus) && recentErrors > 0));
+        JSONObject out = new JSONObject();
+        out.put("last_attempt_at", lastAt);
+        out.put("last_status", lastStatus);
+        out.put("last_message", lastMessage);
+        out.put("last_success_at", lastSuccessAt);
+        out.put("recent_errors", recentErrors);
+        out.put("need_renewal", needRenewal);
+        out.put("renew_hint", needRenewal
+                ? "平台会话已失效，需要人工输验证码续期（双击 renew-session.cmd），续期后自动补采。"
+                : "");
+        return out;
+    }
     private JSONObject summary(Connection c) throws SQLException, JSONException {
         int total = 0, enabled = 0;
         try (PreparedStatement s = c.prepareStatement(
