@@ -186,14 +186,15 @@ foreach ($job in $jobs) {
 
     $watermark = Get-Watermark $job.pk $job.metric
     $startTime = Get-StartTime $job.pk $job.metric $watermark
-    # 平台实际按时间倒序返回，偏移分页不可靠；因此每次只补一段固定时长的窗口，
-    # 下一轮从推进后的水位继续，直到追上当前时间。
-    $windowEnd = [datetime]::ParseExact($startTime, "yyyy-MM-dd HH:mm:ss", $null).AddHours($BACKFILL_WINDOW_HOURS)
+    # 每次只补 12 小时窗口（平台按时间倒序返回、偏移分页不可靠，用固定窗口最稳）；
+    # 窗口扫完就算没有新数据也把水位推到窗口末尾，否则设备停采那段会把水位卡死。
+    $startDt = [datetime]::ParseExact($startTime, "yyyy-MM-dd HH:mm:ss", $null)
+    $windowEnd = $startDt.AddHours($BACKFILL_WINDOW_HOURS)
     $now = Get-Date
     if ($windowEnd -gt $now) { $windowEnd = $now }
     $endTime = $windowEnd.ToString("yyyy-MM-dd HH:mm:ss")
 
-    $totalAccepted = 0; $totalDup = 0; $totalRej = 0; $newestTime = ""
+    $totalAccepted = 0; $totalDup = 0; $totalRej = 0; $newestTime = ""; $fullyScanned = $false
     $status = "success"; $message = ""; $pages = 0
     for ($page = 0; $page -lt $MAX_PAGES; $page++) {
         $offset = $page * $PAGE_SIZE
@@ -216,7 +217,7 @@ foreach ($job in $jobs) {
             $a = [int]$Matches[1]; $d = [int]$Matches[2]; $r = [int]$Matches[3]
             $totalAccepted += $a; $totalDup += $d; $totalRej += $r
             # 本页不足一页，说明该区间已经翻到底
-            if (($a + $d + $r) -lt $PAGE_SIZE) { break }
+            if (($a + $d + $r) -lt $PAGE_SIZE) { $fullyScanned = $true; break }
         } else {
             $status = "failed"
             $short = ($text -replace "\s+", " ").Trim()
@@ -227,6 +228,11 @@ foreach ($job in $jobs) {
     }
 
     if ($status -eq "success") {
+        # 整个窗口都扫过且窗口已经结束，就算没有新数据也把水位推到窗口末尾，
+        # 否则平台在这段时间没数据时水位会永远卡住（湿度就卡过一次）。
+        if ($fullyScanned -and $endTime -lt (Get-Date).ToString("yyyy-MM-dd HH:mm:ss") -and $newestTime -lt $endTime) {
+            $newestTime = $endTime
+        }
         Set-Watermark $job.pk $job.metric $newestTime
         $summary += ("{0}: new={1} dup={2} rej={3} pages={4}" -f $job.name, $totalAccepted, $totalDup, $totalRej, $pages)
     } else {

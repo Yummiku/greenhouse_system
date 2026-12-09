@@ -74,12 +74,14 @@ Page({
     const metric = this.currentMetric();
     if (!gh) { return; }
     const that = this;
+    // 接口的排序参数是 sort=列名 + dir=asc|desc，写成 sort=desc 会返回 400 排序字段无效
     api.env('list', {
       greenhouse_id: gh.id,
       metric_type: metric.code,
       page: 1,
       size: 10,
-      sort: 'desc'
+      sort: 'sample_time',
+      dir: 'desc'
     }).then(function (data) {
       const rows = ((data && data.items) || []).map(function (r) {
         return { time: r.sample_time, value: r.value, unit: r.unit, source: r.source };
