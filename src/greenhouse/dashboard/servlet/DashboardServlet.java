@@ -31,6 +31,8 @@ public class DashboardServlet extends HttpServlet {
     private static final PersonalMessageDao MESSAGE_DAO = new PersonalMessageDao();
     private static final DateTimeFormatter MINUTE =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter SECONDS =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
@@ -112,26 +114,54 @@ public class DashboardServlet extends HttpServlet {
 
     private JSONObject integration(HttpServletRequest request) throws SQLException, JSONException {
         LogQuery query = rangeQuery(request);
+        LocalDate start = LocalDate.parse(query.getStartDate());
+        LocalDate end = LocalDate.parse(query.getEndDate());
 
         JSONObject data = new JSONObject();
         data.put("range", rangeInfo(query));
-        data.put("updatedAt", MINUTE.format(LocalDateTime.now()));
+        data.put("updatedAt", SECONDS.format(LocalDateTime.now()));
 
-        JSONObject login = LOG_DAO.statsLogin(query, 0);
-        login.put("trend", LOG_DAO.loginTrend(query, 0));
-        data.put("login", login);
+        // 每个来源单独兜底：一处失败只影响自己那张卡，其余数据照常返回。
+        data.put("login", section(() -> {
+            JSONObject login = LOG_DAO.statsLogin(query, 0);
+            login.put("trend", LOG_DAO.loginTrend(query, 0));
+            return login;
+        }, "登录日志统计读取失败"));
+        data.put("operation", section(() -> {
+            JSONObject operation = LOG_DAO.statsOperation(query, 0);
+            operation.put("trend", LOG_DAO.operationTrend(query, 0));
+            return operation;
+        }, "操作日志统计读取失败"));
+        data.put("messageSystem", section(LOG_DAO::messageStat, "个人消息统计读取失败"));
+        data.put("accounts", section(LOG_DAO::accountStat, "账号统计读取失败"));
 
-        JSONObject operation = LOG_DAO.statsOperation(query, 0);
-        operation.put("trend", LOG_DAO.operationTrend(query, 0));
-        data.put("operation", operation);
-
-        data.put("messageSystem", LOG_DAO.messageStat());
-        data.put("accounts", LOG_DAO.accountStat());
-
-        // 本周新接通：大棚档案、设备档案（只读聚合，口径与所属模块列表一致）。
-        data.put("greenhouse", METRIC_DAO.greenhouseStat());
-        data.put("device", METRIC_DAO.deviceStat());
+        // 第14周接通：大棚档案、设备档案（只读聚合，口径与所属模块列表一致）。
+        data.put("greenhouse", section(METRIC_DAO::greenhouseStat, "大棚档案统计读取失败"));
+        data.put("device", section(METRIC_DAO::deviceStat, "设备档案统计读取失败"));
+        // 第15周接通：环境采样、报警事件、待办任务；时间字段各自不同，见 timeBasis。
+        data.put("sampling", section(() -> METRIC_DAO.samplingStat(start, end), "环境采样统计读取失败"));
+        data.put("alarm", section(() -> METRIC_DAO.alarmStat(start, end), "报警事件统计读取失败"));
+        data.put("todo", section(() -> METRIC_DAO.todoStat(start, end), "待办任务统计读取失败"));
         return data;
+    }
+
+    @FunctionalInterface
+    private interface MetricCall {
+        JSONObject read() throws Exception;
+    }
+
+    /** 单来源失败不影响整页：返回 available=false + status=error，前端据此显示“读取失败”。 */
+    private JSONObject section(MetricCall call, String failLabel) throws JSONException {
+        try {
+            return call.read();
+        } catch (Exception e) {
+            log(failLabel, e);
+            return new JSONObject()
+                    .put("available", false)
+                    .put("status", "error")
+                    .put("readAt", SECONDS.format(LocalDateTime.now()))
+                    .put("reason", failLabel);
+        }
     }
 
     private LogQuery rangeQuery(HttpServletRequest request) {

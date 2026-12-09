@@ -15,8 +15,10 @@
 }
 
 /* 内容区透出背景，页头/侧栏保持原样 */
+.tech-scope .page-container,
+.tech-scope .page-content-wrapper,
 .tech-scope .page-content {
-  background: transparent;
+  background: transparent !important;
 }
 
 .tech-scope .page-content h1,
@@ -24,6 +26,17 @@
 .tech-scope .page-content h3,
 .tech-scope .page-content h4 {
   color: #e6f1ff;
+}
+
+/* 标题与面包屑跟随深色底，避免内容区出现白色横条 */
+.tech-scope .page-title { color: #e6f1ff; }
+.tech-scope .page-bar {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(86, 180, 255, 0.18) !important;
+}
+.tech-scope .page-bar .page-breadcrumb > li > a,
+.tech-scope .page-bar .page-breadcrumb > li > span {
+  color: #cfe6ff;
 }
 
 .tech-scope .page-content .text-muted,
@@ -211,6 +224,26 @@
 .tech-scope .tech-legend .dot.warn { background: #ffb020; }
 .tech-scope .tech-legend .dot.empty { background: #94a3b8; }
 .tech-scope .tech-legend .dot.stale { background: #c58bff; }
+
+/* ---------- 第15周：驾驶舱排版整改（卡片高度/间距/筛选区阴影） ---------- */
+.tech-scope .tech-row { margin-bottom: 14px; }
+
+.tech-scope .tech-row .tech-card {
+  min-height: 104px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.tech-scope .tech-filter {
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(79, 209, 255, 0.06);
+}
+
+.tech-scope .tech-filter .portlet-body { padding: 16px 18px 2px; }
+.tech-scope .tech-filter .form-control { height: 38px; }
+.tech-scope .tech-filter .btn { height: 38px; }
+
+.tech-scope .tech-readline { margin: -2px 0 14px; }
 
 /* ---------- 窄屏 ---------- */
 @media (max-width: 767px) {

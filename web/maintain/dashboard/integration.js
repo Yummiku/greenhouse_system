@@ -1,4 +1,4 @@
-/* 集成驾驶舱：系统管理员专用，聚合已接通真实来源，未接通明确标记未接入。 */
+/* 集成驾驶舱：系统管理员专用，聚合已接通真实来源，未接通/失败/无数据分别显示。 */
 (function () {
     "use strict";
 
@@ -10,6 +10,7 @@
     var updatedText = document.getElementById("dash_updated");
     var rangeText = document.getElementById("dash_range");
     var statusText = document.getElementById("dash_status");
+    var metricTimeText = document.getElementById("dash_metric_time");
     var loginTrendBox = document.getElementById("login_trend");
     var moduleChart = document.getElementById("module_chart");
 
@@ -39,8 +40,62 @@
                 .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    function setNumber(id, value) {
-        document.getElementById(id).textContent = value == null ? "—" : value;
+    function clearState(box) {
+        if (!box) return;
+        box.classList.remove("is-empty", "is-alarm", "is-ok", "is-warn");
+    }
+
+    /**
+     * 三类缺失分开：未接入（available=false）、读取失败（status=error）、无数据（查询成功但没有该字段）。
+     * 有效返回 0 照常显示 0，不当作无数据。
+     */
+    function renderMetric(boxId, valueId, metric, pick, state) {
+        var box = document.getElementById(boxId);
+        var node = document.getElementById(valueId);
+        if (!node) return;
+        clearState(box);
+        if (state) box.classList.add(state);
+
+        if (!metric || !metric.status) {
+            node.textContent = "—";
+            return;
+        }
+        if (metric.status === "error") {
+            node.textContent = "读取失败";
+            clearState(box);
+            box.classList.add("is-alarm");
+            return;
+        }
+        if (metric.available === false) {
+            node.textContent = "未接入";
+            clearState(box);
+            box.classList.add("is-empty");
+            return;
+        }
+        var value = pick ? pick(metric) : metric.total;
+        if (value == null) {
+            node.textContent = "无数据";
+            clearState(box);
+            box.classList.add("is-empty");
+            return;
+        }
+        node.textContent = value;
+    }
+
+    function metricTime(metric) {
+        if (!metric || !metric.readAt) return "";
+        var parts = String(metric.readAt).split(" ");
+        return parts.length > 1 ? parts[1] : parts[0];
+    }
+
+    function renderMetricTimes(data) {
+        var pieces = [
+            ["采样", metricTime(data.sampling)],
+            ["报警", metricTime(data.alarm)],
+            ["待办", metricTime(data.todo)]
+        ].filter(function (item) { return item[1]; })
+                .map(function (item) { return item[0] + " " + item[1]; });
+        metricTimeText.textContent = pieces.length ? "数据时间：" + pieces.join(" · ") : "";
     }
 
     function renderTrend(trend) {
@@ -94,18 +149,26 @@
             var messages = data.messageSystem || {};
             var greenhouse = data.greenhouse || {};
             var device = data.device || {};
+            var sampling = data.sampling || {};
+            var alarm = data.alarm || {};
+            var todo = data.todo || {};
 
-            setNumber("card_login_success", login.success);
-            setNumber("card_login_failure", login.failure);
-            setNumber("card_active_users", login.activeUsers);
-            setNumber("card_op_total", operation.total);
-            setNumber("card_gh_total", greenhouse.available === false ? "未接入" : greenhouse.total);
-            setNumber("card_device_total", device.available === false ? "未接入" : device.total);
-            setNumber("card_account_total", accounts.total);
-            setNumber("card_message_total", messages.total);
+            setText("card_login_success", login.success);
+            setText("card_login_failure", login.failure);
+            setText("card_active_users", login.activeUsers);
+            setText("card_op_total", operation.total);
+            setText("card_account_total", accounts.total);
+            setText("card_message_total", messages.total);
+
+            renderMetric("card_gh_box", "card_gh_total", greenhouse, null, null);
+            renderMetric("card_device_box", "card_device_total", device, null, null);
+            renderMetric("card_sampling_box", "card_sampling_total", sampling, null, null);
+            renderMetric("card_alarm_box", "card_alarm_active", alarm, function (m) { return m.active; }, "is-alarm");
+            renderMetric("card_todo_box", "card_todo_total", todo, null, "is-warn");
 
             renderTrend(login.trend);
             renderModules(operation.byModule);
+            renderMetricTimes(data);
             rangeText.textContent = applied.startDate + " ~ " + applied.endDate;
             updatedText.textContent = "上次成功：" + (data.updatedAt || "");
             statusText.textContent = "";
@@ -116,6 +179,11 @@
             loading = false;
             refreshButton.disabled = false;
         }
+    }
+
+    function setText(id, value) {
+        var node = document.getElementById(id);
+        if (node) node.textContent = value == null ? "—" : value;
     }
 
     function applyAndLoad() {

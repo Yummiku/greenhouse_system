@@ -48,8 +48,38 @@ public class MiniTodoDao {
         return rows;
     }
 
-    private JSONArray photos(Connection c, long id, String prefix) throws Exception {
-        JSONArray photos = new JSONArray();
+    /** 小程序待办业务统计：总数、今日新增、关联照片数、项目数、最近创建日期。 */
+    public JSONObject stats() throws Exception {
+        JSONObject result = new JSONObject();
+        try (Connection c = open()) {
+            try (PreparedStatement p = c.prepareStatement(
+                    "SELECT COUNT(*) AS total, "
+                    + "SUM(CASE WHEN create_time = CURDATE() THEN 1 ELSE 0 END) AS today, "
+                    + "MAX(create_time) AS latest FROM todo");
+                 ResultSet r = p.executeQuery()) {
+                r.next();
+                result.put("total", r.getLong("total"));
+                result.put("today", r.getLong("today"));
+                java.sql.Date latest = r.getDate("latest");
+                result.put("latestCreateTime", latest == null ? "" : latest.toString());
+            }
+            try (PreparedStatement p = c.prepareStatement(
+                    "SELECT COUNT(*) AS photos FROM todo_attachment WHERE todo_id IS NOT NULL");
+                 ResultSet r = p.executeQuery()) {
+                r.next();
+                result.put("photoCount", r.getLong("photos"));
+            }
+            try (PreparedStatement p = c.prepareStatement(
+                    "SELECT COUNT(DISTINCT project_id) AS projects FROM todo WHERE project_id <> ''");
+                 ResultSet r = p.executeQuery()) {
+                r.next();
+                result.put("projectCount", r.getLong("projects"));
+            }
+        }
+        return result;
+    }
+
+    private JSONArray photos(Connection c, long id, String prefix) throws Exception {        JSONArray photos = new JSONArray();
         try (PreparedStatement p = c.prepareStatement(
                 "SELECT attachment_id,original_name FROM todo_attachment WHERE todo_id=? ORDER BY created_at,attachment_id")) {
             p.setLong(1, id);
