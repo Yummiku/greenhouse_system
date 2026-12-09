@@ -154,17 +154,20 @@
             const meta = element("div");
             meta.className = "env-meta";
             if (!card.has_data) {
-                meta.textContent = "暂无该指标的采样记录";
+                meta.textContent = "暂无数据";
             } else {
                 const sample = card.sample;
                 meta.append(sourceBadge(sample.source));
-                meta.append(element("span", " " + timeText(sample.sample_time)));
+                // 采样时间与同步时间分开显示：前者是设备读数时间，后者是数据进本系统的时间
+                meta.append(element("span", " 采样 " + timeText(sample.sample_time)));
+                if (sample.received_at) {
+                    meta.append(element("span", " · 同步 " + timeText(sample.received_at)));
+                }
+                const state = element("span", " · 状态 " + (card.stale ? "延迟" : "正常"));
+                state.className = "env-badge " + (card.stale ? "env-badge-stale" : "env-badge-real");
+                meta.append(state);
                 const seconds = typeof card.age_seconds === "number" ? card.age_seconds : null;
-                if (card.stale) {
-                    const stale = element("span", " " + (seconds === null ? "过期" : staleText(seconds)));
-                    stale.className = "env-badge env-badge-stale";
-                    meta.append(stale);
-                } else if (seconds !== null) {
+                if (seconds !== null) {
                     meta.append(element("span", " · " + staleText(seconds)));
                 }
             }

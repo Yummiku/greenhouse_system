@@ -1,0 +1,44 @@
+<view class="card">
+  <view class="row">
+    <text class="muted">大棚</text>
+    <text class="value">{{greenhouseName || greenhouseId}}</text>
+  </view>
+  <view class="row">
+    <text class="muted">指标</text>
+    <picker range="{{metrics}}" range-key="name" value="{{metricIndex}}" bindchange="onMetricChange">
+      <view class="link">{{metrics[metricIndex].name}}</view>
+    </picker>
+  </view>
+  <view class="actions">
+    <button size="mini" bindtap="refresh">刷新</button>
+    <button size="mini" type="primary" bindtap="goTrend">看趋势</button>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+</view>
+
+<view class="card">
+  <view class="title">最新值</view>
+  <view wx:if="{{cards.length === 0}}" class="muted">加载中……</view>
+  <view class="line" wx:for="{{cards}}" wx:key="metric_type">
+    <view class="line-left">
+      <text>{{item.label}}</text>
+      <text class="muted small" wx:if="{{item.sample_time}}">采样 {{item.sample_time}}</text>
+    </view>
+    <view class="line-right">
+      <text wx:if="{{item.value === null}}" class="muted">暂无数据</text>
+      <block wx:else>
+        <text class="value">{{item.value}}{{item.unit}}</text>
+        <text class="tag {{item.stale ? 'tag-warn' : 'tag-ok'}}">{{item.stale ? '延迟' : '正常'}}</text>
+      </block>
+    </view>
+  </view>
+</view>
+
+<view class="card">
+  <view class="title">最近记录</view>
+  <view wx:if="{{items.length === 0}}" class="muted">暂无记录</view>
+  <view class="line" wx:for="{{items}}" wx:key="sample_time">
+    <text>{{item.sample_time}}</text>
+    <text>{{item.value}}{{item.unit}}</text>
+  </view>
+</view>
