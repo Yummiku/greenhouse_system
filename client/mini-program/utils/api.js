@@ -60,28 +60,23 @@ function query(params) {
   return parts.length ? '&' + parts.join('&') : '';
 }
 
-// 登录接口会 302 跳到首页，响应是 HTML 而不是 JSON，不能按 result_code 判断；
-// 这里先提交表单，再用一次需要登录的查询确认会话是否真的建立。
+// 网页登录会 302 跳首页并在 302 上换新会话，小程序跟随重定向后拿不到 Set-Cookie。
+// 所以改用专用的 JSON 登录接口：成功后直接把 session_id 放在响应体里，客户端显式带上。
 function login(username, password) {
   return new Promise(function (resolve, reject) {
-    const header = { 'Content-Type': 'application/x-www-form-urlencoded' };
-    const c = cookie();
-    if (c) { header.Cookie = c; }
     wx.request({
-      url: baseUrl() + '/user_center_servlet_action',
+      url: baseUrl() + '/api/mini/login',
       method: 'POST',
       data: { username: username, password: password },
-      header: header,
+      header: { 'Content-Type': 'application/x-www-form-urlencoded' },
       success: function (res) {
-        const raw = res.header && (res.header['Set-Cookie'] || res.header['set-cookie']);
-        if (raw) { wx.setStorageSync(COOKIE_KEY, String(raw).split(';')[0]); }
-        // 用环境上下文接口确认会话有效
-        request('/api/environment?action=context', 'GET', {}).then(function () {
-          resolve({ ok: true, status: res.statusCode });
-        }).catch(function () {
-          clearSession();
-          reject(new Error('账号或密码不正确，或服务地址不可达'));
-        });
+        const body = res.data || {};
+        if (res.statusCode === 200 && body.result_code === 0 && body.data && body.data.session_id) {
+          wx.setStorageSync(COOKIE_KEY, 'JSESSIONID=' + body.data.session_id);
+          resolve(body.data);
+        } else {
+          reject(new Error(body.result_msg || ('HTTP ' + res.statusCode)));
+        }
       },
       fail: function (err) {
         reject(new Error(err.errMsg || '网络请求失败'));

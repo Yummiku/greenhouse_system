@@ -50,6 +50,13 @@ public class LoginFilter implements Filter {
             return;
         }
 
+        // 小程序登录接口本身就是用来建立会话的，必须在此之前放行；
+        // 账号校验在 MiniLoginServlet 内部完成（复用同一个 UserDao）。
+        if ("/api/mini/login".equals(w08Path)) {
+            chain.doFilter(request, response);
+            return;
+        }
+
         String path = request.getServletPath();
 
         // 登录页面、登录接口和静态资源直接放行

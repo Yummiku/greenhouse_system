@@ -154,4 +154,14 @@
 		<servlet-name>UserServlet</servlet-name>
 		<url-pattern>/api/users</url-pattern>
 	</servlet-mapping>
+	<!-- mini program json login (week 15, tangxinyu) -->
+	<servlet>
+		<servlet-name>MiniLoginServlet</servlet-name>
+		<servlet-class>greenhouse.api.MiniLoginServlet</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>MiniLoginServlet</servlet-name>
+		<url-pattern>/api/mini/login</url-pattern>
+	</servlet-mapping>
+
 </web-app>
