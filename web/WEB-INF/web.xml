@@ -142,6 +142,37 @@
 		<dispatcher>REQUEST</dispatcher>
 	</filter-mapping>
 
+	<!-- 第15周：待办、公告、采样、阈值、报警关键写操作接入同一审计口径；消息模块已内嵌日志，不重复映射 -->
+	<filter-mapping>
+		<filter-name>WriteAuditFilter</filter-name>
+		<url-pattern>/api/work-tasks</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+	</filter-mapping>
+
+	<filter-mapping>
+		<filter-name>WriteAuditFilter</filter-name>
+		<url-pattern>/api/work-notices</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+	</filter-mapping>
+
+	<filter-mapping>
+		<filter-name>WriteAuditFilter</filter-name>
+		<url-pattern>/api/environment</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+	</filter-mapping>
+
+	<filter-mapping>
+		<filter-name>WriteAuditFilter</filter-name>
+		<url-pattern>/api/threshold</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+	</filter-mapping>
+
+	<filter-mapping>
+		<filter-name>WriteAuditFilter</filter-name>
+		<url-pattern>/api/alarms</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+	</filter-mapping>
+
 	<servlet>
 		<servlet-name>EnvironmentServlet</servlet-name>
 		<servlet-class>

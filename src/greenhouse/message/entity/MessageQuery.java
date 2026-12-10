@@ -2,16 +2,15 @@ package greenhouse.message.entity;
 
 import java.time.LocalDateTime;
 
-/** 消息查询条件：字段值由Servlet按白名单解析，DAO只按固定顺序拼装占位符。 */
 public class MessageQuery {
 
     public static final int DEFAULT_PAGE_SIZE = 10;
 
     private String keyword;
     private String messageType;
-    /** 收件箱已读状态：空为全部，unread或read。 */
+
     private String readState;
-    /** 发件箱状态：空为全部，draft或sent。 */
+
     private String sendStatus;
     private LocalDateTime from;
     private LocalDateTime to;

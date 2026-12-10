@@ -64,6 +64,9 @@ public class MiniTodoServlet extends HttpServlet {
                         String rawId = text(req, "id");
                         result.put("aaData", dao.list(rawId.isEmpty() ? null : positiveId(rawId), text(req, "keyword"), prefix));
                         break;
+                    case "todo_stats":
+                        result.put("stats", dao.stats());
+                        break;
                     case "add_todo_record":
                     case "modify_todo_record":
                         requirePost(req);
