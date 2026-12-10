@@ -2,7 +2,6 @@ package greenhouse.message.entity;
 
 import java.util.List;
 
-/** 一页查询结果：当前页数据与符合条件的总条数。 */
 public class MessagePage {
 
     private final List<PersonalMessage> list;

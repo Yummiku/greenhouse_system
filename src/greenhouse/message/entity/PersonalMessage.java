@@ -17,10 +17,8 @@ public class PersonalMessage {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    //无参构造
     public PersonalMessage(){}
 
-    //getter setter
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getTitle() { return title; }

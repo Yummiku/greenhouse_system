@@ -27,11 +27,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 个人消息接口 /api/messages。
- * LoginFilter已拦截未登录请求，本类仍自行校验登录、角色和记录归属：
- * 收件箱只按Session用户id查询，发送人只取Session，不接受前端传入的用户身份。
- */
 public class MessageServlet extends HttpServlet {
 
     private static final DateTimeFormatter TIME_FORMAT =
@@ -194,8 +189,6 @@ public class MessageServlet extends HttpServlet {
         }
     }
 
-    // ==================== GET 查询 ====================
-
     private void listInbox(HttpServletRequest request, HttpServletResponse response,
                            int userId, String roleId)
             throws IOException, SQLException, JSONException {
@@ -311,7 +304,6 @@ public class MessageServlet extends HttpServlet {
         MessageQuery query = parseQuery(request, response);
         if (query == null) return;
 
-        // 统计需要拆分已读与未读，已读状态条件不参与。
         query.setReadState("");
 
         MessageStats stats = messageDao.statsInbox(userId, query);
@@ -332,7 +324,6 @@ public class MessageServlet extends HttpServlet {
         ok(response, data);
     }
 
-    /** 发件统计：总数/草稿/已发送/已撤回 + 类型分布，范围与发件列表一致。 */
     private void statsOutbox(HttpServletRequest request, HttpServletResponse response,
                              int userId, String roleId)
             throws IOException, SQLException, JSONException {
@@ -345,7 +336,7 @@ public class MessageServlet extends HttpServlet {
         if (query == null) {
             return;
         }
-        // 统计不使用状态筛选，否则单独筛某个状态时分布与总数会被口径截断。
+
         query.setSendStatus("");
         boolean onlyMine = ROLE_MANAGER.equals(roleId);
         JSONObject data = messageDao.statsOutbox(userId, onlyMine, query);
@@ -354,12 +345,6 @@ public class MessageServlet extends HttpServlet {
         ok(response, data);
     }
 
-    // ==================== POST 写入 ====================
-
-    /**
-     * 发送人（当前登录账号）本身也必须是有效账号。
-     * 登录后被停用/删除的账号不能继续发消息，返回 403。
-     */
     private boolean requireActiveSender(HttpServletResponse response, int senderId)
             throws IOException, SQLException {
 
@@ -416,7 +401,7 @@ public class MessageServlet extends HttpServlet {
         }
 
         long id = messageDao.createDraft(senderId, recipientId, title, content, messageType);
-        // 业务已提交，再记一条成功操作日志（日志故障不影响业务）。
+
         OperationLogger.success(currentUser(request), "个人消息", "新建草稿",
                 String.valueOf(id), title, "接收人ID=" + recipientId);
 
@@ -426,7 +411,6 @@ public class MessageServlet extends HttpServlet {
         ok(response, data);
     }
 
-    /** 编辑草稿：只有创建人本人、且消息仍处于草稿状态时才允许修改。 */
     private void updateDraft(HttpServletRequest request, HttpServletResponse response,
                              int userId) throws IOException, SQLException, JSONException {
 
@@ -531,7 +515,7 @@ public class MessageServlet extends HttpServlet {
             reject(response, 409, "该消息不是草稿，不能发送");
             return;
         }
-        // 发送时重新校验接收人：保存草稿后接收人可能已被停用或删除。
+
         if (message.getRecipientId() == null
                 || !messageDao.activeUserExists(message.getRecipientId())) {
             reject(response, 409, "接收人账号不存在或已停用，无法发送");
@@ -578,7 +562,6 @@ public class MessageServlet extends HttpServlet {
             return;
         }
 
-        // 已读操作幂等：已经是已读状态时不再写库，直接返回成功。
         if (message.getReadAt() == null) {
             messageDao.markRead(id, userId);
             message = messageDao.findById(id);
@@ -591,10 +574,6 @@ public class MessageServlet extends HttpServlet {
         ok(response, data);
     }
 
-    /**
-     * 接收人逻辑删除：只把本人的可见标记置1，源记录和其他账号的视角不受影响。
-     * 重复删除按幂等处理，直接返回成功。
-     */
     private void deleteReceived(HttpServletRequest request, HttpServletResponse response,
                                 int userId) throws IOException, SQLException, JSONException {
 
@@ -613,7 +592,6 @@ public class MessageServlet extends HttpServlet {
             reject(response, 403, "只能删除本人的收件");            return;
         }
 
-        // 已经删除过：保持幂等，不重复写库。
         if (message.getRecipientDeleted() != null && message.getRecipientDeleted() != 0) {
             JSONObject data = new JSONObject();
             data.put("id", id);
@@ -625,7 +603,7 @@ public class MessageServlet extends HttpServlet {
             reject(response, 409, "该消息当前不可删除");
             return;
         }
-        // 按交互规范：只允许逻辑移除本人已读的消息，未读先标为已读。
+
         if (message.getReadAt() == null) {
             reject(response, 409, "请先标为已读再删除");
             return;
@@ -641,10 +619,6 @@ public class MessageServlet extends HttpServlet {
         ok(response, data);
     }
 
-    /**
-     * 撤回：发送人本人可撤回本条已发送消息，角色1可代为处理全量发件。
-     * 撤回后记录保留在发件箱，收件箱与统计不再显示。
-     */
     private void withdraw(HttpServletRequest request, HttpServletResponse response,
                           int userId, String roleId) throws IOException, SQLException, JSONException {
 
@@ -678,7 +652,6 @@ public class MessageServlet extends HttpServlet {
         ok(response, data);
     }
 
-    /** 删除草稿：只有创建人本人可删，已发送的消息不允许删除。 */
     private void deleteDraft(HttpServletRequest request, HttpServletResponse response,
                              int userId) throws IOException, SQLException, JSONException {
 
@@ -712,10 +685,6 @@ public class MessageServlet extends HttpServlet {
         ok(response, data);
     }
 
-    /**
-     * 导出 CSV：浏览器直接下载（不经过前端 GHApi），带 UTF-8 BOM 保证 Excel 不乱码。
-     * 筛选条件与列表页一致，分页按每批100条循环取全量。
-     */
     private void exportCsv(HttpServletRequest request, HttpServletResponse response,
                            int userId, String roleId, boolean inbox)
             throws IOException, SQLException, JSONException {
@@ -766,10 +735,6 @@ public class MessageServlet extends HttpServlet {
         output.flush();
     }
 
-    /**
-     * 按同一筛选条件和排序分批取全量结果（上限5000条），列表导出与打印共用，
-     * 保证 CSV、打印与筛选结果的数据范围一致。
-     */
     private List<PersonalMessage> collectAll(MessageQuery query, int userId,
                                              boolean inbox, boolean onlyMine)
             throws SQLException {
@@ -796,10 +761,6 @@ public class MessageServlet extends HttpServlet {
         return rows;
     }
 
-    /**
-     * 打印用报表：返回当前筛选条件下的**全部**结果，与当前页码、每页条数无关。
-     * 收件箱/发件箱权限范围与列表、CSV 完全一致。
-     */
     private void report(HttpServletRequest request, HttpServletResponse response,
                         int userId, String roleId, boolean inbox)
             throws IOException, SQLException, JSONException {
@@ -850,7 +811,7 @@ public class MessageServlet extends HttpServlet {
                 .replace("\r", " ");
         if (text.length() > 0) {
             char first = text.charAt(0);
-            // 防止导出后，以 = + - @ 开头的正文被 Excel 当作公式执行。
+
             if (first == '=' || first == '+' || first == '-' || first == '@') {
                 text = "'" + text;
             }
@@ -884,8 +845,6 @@ public class MessageServlet extends HttpServlet {
         return messageType;
     }
 
-    // ==================== 辅助 ====================
-
     private JSONObject inboxRow(PersonalMessage message) throws JSONException {
         JSONObject row = new JSONObject();
         row.put("id", message.getId());
@@ -905,7 +864,6 @@ public class MessageServlet extends HttpServlet {
         return flat.length() <= 40 ? flat : flat.substring(0, 40) + "…";
     }
 
-    /** 角色1可查看全量发件，角色2只能查看本人创建的，角色3不具备发件视角。 */
     private boolean canViewAsSender(PersonalMessage message, int userId, String roleId) {
         if (ROLE_ADMIN.equals(roleId)) {
             return true;
@@ -916,7 +874,6 @@ public class MessageServlet extends HttpServlet {
         return false;
     }
 
-    /** 角色1可处理全量发件，角色2只能处理本人创建的发件。 */
     private boolean messageBelongsTo(PersonalMessage message, int userId, String roleId) {
         if (ROLE_ADMIN.equals(roleId)) {
             return true;
@@ -963,7 +920,6 @@ public class MessageServlet extends HttpServlet {
         return query;
     }
 
-    /** 起始日期取当天0点；结束日期取次日0点，作为左闭右开的上界。 */
     private LocalDateTime parseDate(String value, boolean endOfRange) {
         String text = trimmed(value);
         if (text.isEmpty()) return null;
@@ -992,7 +948,6 @@ public class MessageServlet extends HttpServlet {
         return loginUser instanceof Map ? (Map<?, ?>) loginUser : null;
     }
 
-    /** 会话必须带合法用户id；否则直接返回401并返回-1表示已处理。 */
     private int parseUserId(Map<?, ?> user, HttpServletResponse response) throws IOException {
         try {
             int userId = Integer.parseInt(String.valueOf(user.get("id")));
