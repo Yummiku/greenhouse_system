@@ -1,0 +1,302 @@
+{
+  "environment": "独立QA 13366/10014；微信合成凭据不是真实登录",
+  "records": [
+    {
+      "time": "2026-12-10T17:27:39.247766+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增补充QA设备A",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "设备档案已新增，请选择大棚进行绑定"
+    },
+    {
+      "time": "2026-12-10T17:27:39.268050+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增补充QA设备B",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "设备档案已新增，请选择大棚进行绑定"
+    },
+    {
+      "time": "2026-12-10T17:27:39.309048+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "设备独立详情",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:39.340935+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "未使用设备编辑",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "设备已保存"
+    },
+    {
+      "time": "2026-12-10T17:27:39.361953+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "编辑后详情正确",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:39.385774+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "重复业务编号拒绝",
+      "expected_http": 409,
+      "actual_http": 409,
+      "passed": true,
+      "result": "编号重复或关联冲突，请检查设备或批次编号"
+    },
+    {
+      "time": "2026-12-10T17:27:39.407642+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "编辑缺名称拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "参数错误：请填写有效编号、名称和设备类型"
+    },
+    {
+      "time": "2026-12-10T17:27:39.428015+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "编辑非法类型拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "参数错误：请填写有效编号、名称和设备类型"
+    },
+    {
+      "time": "2026-12-10T17:27:39.437583+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "GET维护拒绝",
+      "expected_http": 405,
+      "actual_http": 405,
+      "passed": true,
+      "result": "维护必须POST"
+    },
+    {
+      "time": "2026-12-10T17:27:39.446236+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "无CSRF维护拒绝",
+      "expected_http": 403,
+      "actual_http": 403,
+      "passed": true,
+      "result": "页面验证已失效，请刷新后重试"
+    },
+    {
+      "time": "2026-12-10T17:27:39.464162+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "设备排序分页10",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:39.481108+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "设备排序分页20",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:39.498909+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "设备排序分页50",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:39.515195+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "设备非法排序拒绝",
+      "expected_http": 400,
+      "actual_http": 400,
+      "passed": true,
+      "result": "参数错误：设备排序无效"
+    },
+    {
+      "time": "2026-12-10T17:27:40.006226+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "绑定新控制QA设备",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "绑定成功"
+    },
+    {
+      "time": "2026-12-10T17:27:40.026822+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "当前绑定删除拒绝",
+      "expected_http": 409,
+      "actual_http": 409,
+      "passed": true,
+      "result": "设备存在绑定或业务历史，不能删除；请保留档案"
+    },
+    {
+      "time": "2026-12-10T17:27:40.044005+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "绑定后改编号拒绝",
+      "expected_http": 409,
+      "actual_http": 409,
+      "passed": true,
+      "result": "已有绑定或历史的设备不能修改业务编号或类型，可修改名称"
+    },
+    {
+      "time": "2026-12-10T17:27:40.062363+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "绑定后改类型拒绝",
+      "expected_http": 409,
+      "actual_http": 409,
+      "passed": true,
+      "result": "已有绑定或历史的设备不能修改业务编号或类型，可修改名称"
+    },
+    {
+      "time": "2026-12-10T17:27:40.088112+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "绑定设备允许改名称",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "设备已保存"
+    },
+    {
+      "time": "2026-12-10T17:27:40.110876+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "解绑测试设备",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "已解除绑定，原归属已保存到历史记录"
+    },
+    {
+      "time": "2026-12-10T17:27:40.131433+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "解绑历史仍禁止删除",
+      "expected_http": 409,
+      "actual_http": 409,
+      "passed": true,
+      "result": "设备存在绑定或业务历史，不能删除；请保留档案"
+    },
+    {
+      "time": "2026-12-10T17:27:40.177670+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "历史保留原业务快照",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:40.207099+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "从未使用设备可删除",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "未使用设备已删除"
+    },
+    {
+      "time": "2026-12-10T17:27:40.245445+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "删除后详情404",
+      "expected_http": 404,
+      "actual_http": 404,
+      "passed": true,
+      "result": "设备不存在"
+    },
+    {
+      "time": "2026-12-10T17:27:40.478669+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "worker编辑拒绝",
+      "expected_http": 403,
+      "actual_http": 403,
+      "passed": true,
+      "result": "无维护权限"
+    },
+    {
+      "time": "2026-12-10T17:27:40.487641+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "worker删除拒绝",
+      "expected_http": 403,
+      "actual_http": 403,
+      "passed": true,
+      "result": "无维护权限"
+    },
+    {
+      "time": "2026-12-10T17:27:40.506182+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "worker详情可读",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:40.523719+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "设备CSV筛选中文用途",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "CSV matched"
+    },
+    {
+      "time": "2026-12-10T17:27:41.898347+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "小程序设备未登录拒绝",
+      "expected_http": 401,
+      "actual_http": 401,
+      "passed": true,
+      "result": "请重新登录小程序"
+    },
+    {
+      "time": "2026-12-10T17:27:41.938733+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "小程序设备两条件查询及统计",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:41.970572+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "小程序设备空查询为0",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:27:41.999610+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "小程序不可指定身份",
+      "expected_http": 403,
+      "actual_http": 403,
+      "passed": true,
+      "result": "不得指定其他身份"
+    },
+    {
+      "time": "2026-12-10T17:27:42.021171+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "小程序维护拒绝",
+      "expected_http": 403,
+      "actual_http": 403,
+      "passed": true,
+      "result": "小程序大棚入口只读"
+    }
+  ]
+}

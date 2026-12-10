@@ -1,0 +1,176 @@
+{
+  "environment": "独立QA；输出为HTTP CSV；实际纸张打印不在此测试",
+  "records": [
+    {
+      "time": "2026-12-10T17:34:39.975145+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "大棚新增",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.027939+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "大棚修改",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.042290+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "大棚两条件查询排序",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.055787+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "大棚中文业务详情数据",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": "QA同秒",
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.071621+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "大棚筛选统计",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.086961+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "大棚筛选CSV",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "CSV"
+    },
+    {
+      "time": "2026-12-10T17:34:40.117960+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "未使用大棚逻辑删除",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.135552+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "逻辑删除后查询排除",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.166144+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "新增种植QA棚",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "保存成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.204645+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "种植计划新增",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "种植批次已保存"
+    },
+    {
+      "time": "2026-12-10T17:34:40.249628+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "种植计划修改",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "种植批次已保存"
+    },
+    {
+      "time": "2026-12-10T17:34:40.265003+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "种植两条件查询及排序",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.280145+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "种植详情",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.296254+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "种植条件统计",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.311403+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "种植筛选CSV",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "CSV"
+    },
+    {
+      "time": "2026-12-10T17:34:40.331637+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "仅计划批次逻辑删除",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "已逻辑删除"
+    },
+    {
+      "time": "2026-12-10T17:34:40.349166+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "种植删除后列表排除",
+      "expected_http": 200,
+      "actual_http": 200,
+      "passed": true,
+      "result": "成功"
+    },
+    {
+      "time": "2026-12-10T17:34:40.628618+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "worker不能新增大棚",
+      "expected_http": 403,
+      "actual_http": 403,
+      "passed": true,
+      "result": "普通用户只读"
+    },
+    {
+      "time": "2026-12-10T17:34:40.643143+08:00",
+      "role": "QA admin/worker/mobile",
+      "step": "worker不能新增批次",
+      "expected_http": 403,
+      "actual_http": 403,
+      "passed": true,
+      "result": "无维护权限"
+    }
+  ]
+}

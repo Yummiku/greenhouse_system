@@ -29,7 +29,15 @@ public class GreenhouseExtensionServlet extends HttpServlet {
           "-");
   private static final Set<String> WRITE =
       Set.of(
-          "device_create", "device_update", "device_delete", "unbind", "bind", "batch_save", "batch_delete", "geo_save", "geo_clear");
+          "device_create",
+          "device_update",
+          "device_delete",
+          "unbind",
+          "bind",
+          "batch_save",
+          "batch_delete",
+          "geo_save",
+          "geo_clear");
 
   protected void doGet(HttpServletRequest q, HttpServletResponse p) throws IOException {
     run(q, p);
@@ -111,7 +119,8 @@ public class GreenhouseExtensionServlet extends HttpServlet {
         return;
       }
       if (a.equals("device_update") || a.equals("device_delete")) {
-        DeviceFileActions.write(c,q,p,a);return;
+        DeviceFileActions.write(c, q, p, a);
+        return;
       }
       if (a.equals("device_create")) {
         String code = required(q, "device_code", 255),
@@ -206,10 +215,29 @@ public class GreenhouseExtensionServlet extends HttpServlet {
           v.add("%" + param(q, "keyword", "") + "%");
           v.add(v.get(v.size() - 1));
         }
-        if(a.equals("device_detail")){where+=" AND d.id=?";v.add(positive(q,"device_pk"));}
-        String sort=Map.of("id","d.id","device_code","d.device_id","device_name","d.device_name","device_type","d.device_type","greenhouse_name","g.name").get(param(q,"sort","id"));
-        if(sort==null)throw new IllegalArgumentException("设备排序无效");
-        String order=" ORDER BY "+sort+(param(q,"dir","asc").equals("desc")?" DESC":" ASC")+",d.id";
+        if (a.equals("device_detail")) {
+          where += " AND d.id=?";
+          v.add(positive(q, "device_pk"));
+        }
+        String sort =
+            Map.of(
+                    "id",
+                    "d.id",
+                    "device_code",
+                    "d.device_id",
+                    "device_name",
+                    "d.device_name",
+                    "device_type",
+                    "d.device_type",
+                    "greenhouse_name",
+                    "g.name")
+                .get(param(q, "sort", "id"));
+        if (sort == null) throw new IllegalArgumentException("设备排序无效");
+        String order =
+            " ORDER BY "
+                + sort
+                + (param(q, "dir", "asc").equals("desc") ? " DESC" : " ASC")
+                + ",d.id";
         String from =
             " FROM device_file d LEFT JOIN greenhouse_device_binding b ON b.device_pk=d.id LEFT"
                 + " JOIN greenhouse_file g ON g.id=b.greenhouse_id";
@@ -217,22 +245,63 @@ public class GreenhouseExtensionServlet extends HttpServlet {
             "SELECT d.id device_pk,d.device_id"
                 + " device_code,d.device_name,d.device_type,b.greenhouse_id,g.name"
                 + " greenhouse_name,b.metric_type,b.unit,b.control_purpose";
-        if(a.equals("device_detail")){
-          JSONArray found=rows(c,columns+from+where,v);
-          if(found.length()==0){reply(p,404,"设备不存在",null);return;}
-          JSONObject detail=found.getJSONObject(0);detail.put("has_business_history",DeviceFileActions.used(c,detail.getLong("device_pk")));
-          reply(p,200,"成功",detail);return;
+        if (a.equals("device_detail")) {
+          JSONArray found = rows(c, columns + from + where, v);
+          if (found.length() == 0) {
+            reply(p, 404, "设备不存在", null);
+            return;
+          }
+          JSONObject detail = found.getJSONObject(0);
+          detail.put(
+              "has_business_history", DeviceFileActions.used(c, detail.getLong("device_pk")));
+          reply(p, 200, "成功", detail);
+          return;
         }
-        if(a.equals("device_export")){
-          p.setContentType("text/csv;charset=UTF-8");p.setHeader("Content-Disposition","attachment; filename=devices.csv");
-          java.io.PrintWriter writer=p.getWriter();writer.print("\uFEFF设备编号,设备名称,设备类型,所属大棚,指标或用途,单位\r\n");
-          JSONArray items=rows(c,columns+from+where+order,v);
-          Map<String,String> labels=Map.of("air_temperature","空气温度","air_humidity","空气湿度","soil_temperature","土壤温度","soil_moisture","土壤湿度","illuminance","光照强度","ventilation","通风","cooling","降温","irrigation","灌溉");
-          for(int i=0;i<items.length();i++){
-            JSONObject d=items.getJSONObject(i);String metric=d.optString("metric_type","");String purpose=d.optString("control_purpose","");
-            String[] values={d.optString("device_code"),d.optString("device_name"),d.optString("device_type").equals("sensor")?"传感器":"控制设备",d.optString("greenhouse_name","未绑定"),metric.equals("control")?labels.getOrDefault(purpose,"旧记录未采集"):labels.getOrDefault(metric,"未绑定"),d.optString("unit","—")};
-            for(int j=0;j<values.length;j++){if(j>0)writer.print(',');writer.print(csv(values[j]));}writer.print("\r\n");
-          }return;
+        if (a.equals("device_export")) {
+          p.setContentType("text/csv;charset=UTF-8");
+          p.setHeader("Content-Disposition", "attachment; filename=devices.csv");
+          java.io.PrintWriter writer = p.getWriter();
+          writer.print("\uFEFF设备编号,设备名称,设备类型,所属大棚,指标或用途,单位\r\n");
+          JSONArray items = rows(c, columns + from + where + order, v);
+          Map<String, String> labels =
+              Map.of(
+                  "air_temperature",
+                  "空气温度",
+                  "air_humidity",
+                  "空气湿度",
+                  "soil_temperature",
+                  "土壤温度",
+                  "soil_moisture",
+                  "土壤湿度",
+                  "illuminance",
+                  "光照强度",
+                  "ventilation",
+                  "通风",
+                  "cooling",
+                  "降温",
+                  "irrigation",
+                  "灌溉");
+          for (int i = 0; i < items.length(); i++) {
+            JSONObject d = items.getJSONObject(i);
+            String metric = d.optString("metric_type", "");
+            String purpose = d.optString("control_purpose", "");
+            String[] values = {
+              d.optString("device_code"),
+              d.optString("device_name"),
+              d.optString("device_type").equals("sensor") ? "传感器" : "控制设备",
+              d.isNull("greenhouse_name") ? "未绑定" : d.optString("greenhouse_name"),
+              metric.equals("control")
+                  ? labels.getOrDefault(purpose, "旧记录未采集")
+                  : labels.getOrDefault(metric, "未绑定"),
+              d.isNull("unit") ? "—" : d.optString("unit")
+            };
+            for (int j = 0; j < values.length; j++) {
+              if (j > 0) writer.print(',');
+              writer.print(csv(values[j]));
+            }
+            writer.print("\r\n");
+          }
+          return;
         }
         // 旧调用不传page时保留数组；页面分页返回全条件统计，避免以当页冒充总数。
         if (q.getParameter("page") == null) {
@@ -262,8 +331,7 @@ public class GreenhouseExtensionServlet extends HttpServlet {
                 .put("total", stats.get("total"))
                 .put("bound", stats.get("bound"))
                 .put(
-                    "items",
-                    rows(c, columns + from + where + order + " LIMIT ? OFFSET ?", paged)));
+                    "items", rows(c, columns + from + where + order + " LIMIT ? OFFSET ?", paged)));
         return;
       }
       if (a.equals("bind")) {

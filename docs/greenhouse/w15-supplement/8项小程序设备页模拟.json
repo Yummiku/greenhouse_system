@@ -1,0 +1,42 @@
+[
+  {
+    "name": "所属大棚与关键词两个条件传递",
+    "passed": true,
+    "level": "Node + mock wx，非微信真机"
+  },
+  {
+    "name": "控制用途中文及单位",
+    "passed": true,
+    "level": "Node + mock wx，非微信真机"
+  },
+  {
+    "name": "统计采用后台全条件总数",
+    "passed": true,
+    "level": "Node + mock wx，非微信真机"
+  },
+  {
+    "name": "分页不重复追加旧页",
+    "passed": true,
+    "level": "Node + mock wx，非微信真机"
+  },
+  {
+    "name": "新查询回第一页",
+    "passed": true,
+    "level": "Node + mock wx，非微信真机"
+  },
+  {
+    "name": "加载锁阻止重复分页",
+    "passed": true,
+    "level": "Node + mock wx，非微信真机"
+  },
+  {
+    "name": "网络失败结束加载并可重试",
+    "passed": true,
+    "level": "Node + mock wx，非微信真机"
+  },
+  {
+    "name": "401清空设备和统计",
+    "passed": true,
+    "level": "Node + mock wx，非微信真机"
+  }
+]

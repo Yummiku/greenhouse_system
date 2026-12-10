@@ -72,17 +72,58 @@ public class MiniGreenhouseServlet extends HttpServlet {
         return;
       }
       String action = param(q, "action", "list");
-      if(action.equals("devices")){
-        int page=Integer.parseInt(param(q,"page","1")),size=Integer.parseInt(param(q,"size","10"));
-        if(page<1||page>1000000||!Set.of(10,20,50).contains(size))throw new IllegalArgumentException();
-        String from=" FROM device_file d LEFT JOIN greenhouse_device_binding b ON b.device_pk=d.id LEFT JOIN greenhouse_file g ON g.id=b.greenhouse_id";
-        String where=" WHERE (b.greenhouse_id IS NULL OR g.is_deleted=0)";List<Object> values=new ArrayList<>();
-        if(!param(q,"greenhouse_id","").isEmpty()){long gid=Long.parseLong(q.getParameter("greenhouse_id"));if(gid<=0)throw new IllegalArgumentException();where+=" AND b.greenhouse_id=?";values.add(gid);}
-        if(!param(q,"keyword","").isEmpty()){where+=" AND (d.device_id LIKE ? OR d.device_name LIKE ?)";values.add("%"+param(q,"keyword","")+"%");values.add(values.get(values.size()-1));}
-        JSONObject stats=rows(c,"SELECT COUNT(*) total,COALESCE(SUM(b.device_pk IS NOT NULL),0) bound,COALESCE(SUM(d.device_type='sensor'),0) sensor,COALESCE(SUM(d.device_type='control'),0) control"+from+where,values).getJSONObject(0);
-        values.add(size);values.add((page-1)*size);
-        JSONArray items=rows(c,"SELECT d.id device_pk,d.device_id device_code,d.device_name,d.device_type,b.greenhouse_id,g.name greenhouse_name,b.metric_type,b.unit,b.control_purpose"+from+where+" ORDER BY d.id LIMIT ? OFFSET ?",values);
-        reply(p,200,"成功",new JSONObject().put("items",items).put("total",stats.get("total")).put("stats",stats));return;
+      if (action.equals("devices")) {
+        int page = Integer.parseInt(param(q, "page", "1")),
+            size = Integer.parseInt(param(q, "size", "10"));
+        if (page < 1 || page > 1000000 || !Set.of(10, 20, 50).contains(size))
+          throw new IllegalArgumentException();
+        String from =
+            " FROM device_file d LEFT JOIN greenhouse_device_binding b ON b.device_pk=d.id LEFT"
+                + " JOIN greenhouse_file g ON g.id=b.greenhouse_id";
+        String where = " WHERE (b.greenhouse_id IS NULL OR g.is_deleted=0)";
+        List<Object> values = new ArrayList<>();
+        if (!param(q, "greenhouse_id", "").isEmpty()) {
+          long gid = Long.parseLong(q.getParameter("greenhouse_id"));
+          if (gid <= 0) throw new IllegalArgumentException();
+          where += " AND b.greenhouse_id=?";
+          values.add(gid);
+        }
+        if (!param(q, "keyword", "").isEmpty()) {
+          where += " AND (d.device_id LIKE ? OR d.device_name LIKE ?)";
+          values.add("%" + param(q, "keyword", "") + "%");
+          values.add(values.get(values.size() - 1));
+        }
+        JSONObject stats =
+            rows(
+                    c,
+                    "SELECT COUNT(*) total,COALESCE(SUM(b.device_pk IS NOT NULL),0)"
+                        + " bound,COALESCE(SUM(d.device_type='sensor'),0)"
+                        + " sensor,COALESCE(SUM(d.device_type='control'),0) control"
+                        + from
+                        + where,
+                    values)
+                .getJSONObject(0);
+        values.add(size);
+        values.add((page - 1) * size);
+        JSONArray items =
+            rows(
+                c,
+                "SELECT d.id device_pk,d.device_id"
+                    + " device_code,d.device_name,d.device_type,b.greenhouse_id,g.name"
+                    + " greenhouse_name,b.metric_type,b.unit,b.control_purpose"
+                    + from
+                    + where
+                    + " ORDER BY d.id LIMIT ? OFFSET ?",
+                values);
+        reply(
+            p,
+            200,
+            "成功",
+            new JSONObject()
+                .put("items", items)
+                .put("total", stats.get("total"))
+                .put("stats", stats));
+        return;
       }
       if (action.equals("detail")) {
         long gid = id(q);
