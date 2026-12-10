@@ -1,0 +1,10 @@
+<view class="page">
+ <view class="card">设备只读查询；当前绑定统计，不代表在线或可采样设备数。</view>
+ <view wx:if="{{stats}}" class="card">查询设备 {{total}} 台 · 已绑定 {{stats.bound}} 台 · 传感器 {{stats.sensor}} 台 · 控制设备 {{stats.control}} 台</view>
+ <input placeholder="设备名称或编号" value="{{keyword}}" bindinput="onKeyword"/><button bindtap="search" disabled="{{loading}}">查询</button>
+ <view wx:if="{{error}}" class="error">{{error}}<button bindtap="retry" disabled="{{loading}}">重试</button></view>
+ <view wx:if="{{loading}}">读取中…</view>
+ <view wx:if="{{!loading&&!error&&items.length===0}}">暂无符合条件的设备</view>
+ <view wx:for="{{items}}" wx:key="device_pk" class="card"><view>{{item.device_name}} · {{item.device_code}}</view><view>{{item.type_label}} · {{item.greenhouse_name||'未绑定'}}</view><view>{{item.metric_label}} · {{item.unit_label}}</view></view>
+ <button wx:if="{{items.length<total}}" bindtap="next" disabled="{{loading}}">下一页</button>
+</view>

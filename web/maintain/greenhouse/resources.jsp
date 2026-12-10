@@ -360,7 +360,7 @@ request.setAttribute("pageTitle", resourceTitle);
                     <p class="device-help">查看每台设备属于哪座大棚；将尚未分配的设备绑定到大棚后，后续采样数据才能对应到该大棚。</p>
                     <div class="device-block controls">
                         <h3>查看设备</h3>
-                        <form id="deviceFilter" class="device-fields">
+                        <form id="deviceFilter" class="device-fields"><label>排序<select name="sort"><option value="id">登记顺序</option><option value="device_code">设备编号</option><option value="device_name">设备名称</option><option value="device_type">设备类型</option><option value="greenhouse_name">所属大棚</option></select></label><label>顺序<select name="dir"><option value="asc">升序</option><option value="desc">降序</option></select></label>
                             <label>设备名称或编号<input name="keyword" placeholder="输入名称或编号关键词"></label>
                             <label>所属大棚<select name="greenhouse_id" class="greenhouse">
                                     <option value="">全部大棚</option>
@@ -376,7 +376,7 @@ request.setAttribute("pageTitle", resourceTitle);
                             class="btn default" href="devices.jsp">设备归属</a><a class="btn default"
                             href="batches.jsp">种植批次</a><a class="btn default" href="dashboard.jsp">个人驾驶舱</a></nav>
                     <div class="controls resource-actions"><button id="newDevice" class="btn blue"
-                            hidden>新增设备档案</button><button id="refreshDevices" class="btn default">刷新</button></div>
+                            hidden>新增设备档案</button><button id="refreshDevices" class="btn default">刷新</button><button id="deviceExport" class="btn default">导出CSV</button><button id="devicePrint" class="btn default">打印</button></div>
                     <form id="bindForm" class="device-block controls" hidden>
                         <h3>将设备分配到大棚</h3>
                         <p class="device-help">依次选择设备、大棚和指标，再确认绑定。需要更换大棚时，先在列表中解除原绑定。</p>
@@ -425,9 +425,9 @@ request.setAttribute("pageTitle", resourceTitle);
                             id="devicePages"></span><button id="deviceNext" class="btn default">下一页</button></div>
                     <p class="device-help">解除绑定后设备可重新分配，原归属保存在历史中。名称中标注“模拟”的设备用于演示。</p>
                     <dialog id="deviceDialog">
-                        <h2>新增设备档案</h2>
+                        <h2 id="deviceEditorTitle">新增设备档案</h2>
                         <p class="device-help">登记设备后，再选择它所属的大棚和采集指标。新增档案不会连接或启动实体设备。</p>
-                        <form id="deviceForm">
+                        <form id="deviceForm"><input type="hidden" name="device_pk">
                             <div class="device-fields"><label>设备编号<input name="device_code" maxlength="255"
                                         placeholder="例如 QA-TEMP-01" required></label><label>设备名称<input
                                         name="device_name" maxlength="255" placeholder="例如 测试温度传感器"
@@ -440,7 +440,8 @@ request.setAttribute("pageTitle", resourceTitle);
                                     id="closeDevice" class="btn default">取消</button></div>
                         </form>
                     </dialog>
-                    <dialog id="deviceHistoryDialog">
+                    <dialog id="deviceDetail"><h2>设备档案详情</h2><dl id="deviceDetailFields" class="resource-detail"></dl><button type="button" id="closeDeviceDetail" class="btn default">关闭</button></dialog>
+<dialog id="deviceHistoryDialog">
                         <h2>设备历史归属</h2>
                         <p id="deviceHistoryTitle"></p>
                         <div class="scroll">

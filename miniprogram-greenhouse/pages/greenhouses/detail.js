@@ -6,6 +6,7 @@ Page({
         error: '',
         loading: false
     },
+    openDevices(){wx.navigateTo({url:'/pages/devices/index?greenhouse_id='+encodeURIComponent(this.id)});},
     onLoad(q) {
         this.id = q.id;
         this.load();

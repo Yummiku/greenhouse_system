@@ -224,6 +224,19 @@
                 state.append(badge);
                 const actions = cell(tr, '');
                 actions.className = 'controls';
+                button(actions,'详情',async()=>{
+                    const data=(await get('device_detail',{device_pk:d.device_pk})).data;
+                    $('deviceDetailFields').replaceChildren();
+                    const pairs=[['设备编号',data.device_code],['设备名称',data.device_name],['设备类型',deviceTypeLabels[data.device_type]],['所属大棚',data.greenhouse_name||'未绑定'],['指标或用途',data.greenhouse_id==null?'未绑定':deviceMetric(data)],['单位',data.unit||'—'],['历史保护',data.has_business_history?'已有绑定或业务历史，编号类型不可更改，不可删除':'未使用，可编辑或删除']];
+                    pairs.forEach(([label,value])=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value??'—';$('deviceDetailFields').append(dt,dd);});$('deviceDetail').showModal();
+                });
+                if(writable)button(actions,'编辑',async()=>{
+                    const data=(await get('device_detail',{device_pk:d.device_pk})).data;
+                    const form=$('deviceForm');form.reset();
+                    ['device_pk','device_code','device_name','device_type'].forEach(key=>{form.elements.namedItem(key).value=data[key]??'';});
+                    $('deviceEditorTitle').textContent='编辑设备档案';$('deviceError').textContent=data.has_business_history?'已有业务引用，仅允许修改名称；编号和类型由后台保护。':'';$('deviceDialog').showModal();
+                });
+                if(writable)button(actions,'删除',async()=>{if(!confirm('确认删除设备“'+readableDeviceName(d)+'”（'+d.device_code+'）？有绑定或业务历史时会拒绝删除。'))return false;await post('device_delete',{device_pk:d.device_pk});return refreshAfterWrite(devicesLoad,'已删除未使用设备');});
                 button(actions, '历史归属', async () => {
                     try {
                         const history = (await get('device_history', {
@@ -453,9 +466,19 @@
     if (isDevices) {
         $('newDevice').onclick = () => {
             $('deviceForm').reset();
+            $('deviceEditorTitle').textContent='新增设备档案';
             $('deviceError').textContent = '';
             $('deviceDialog').showModal();
         };
+        $('closeDeviceDetail').onclick=()=>$('deviceDetail').close();
+        $('deviceExport').onclick=()=>{location.href=GH_CONTEXT_PATH+'/api/greenhouse-resources?'+new URLSearchParams({action:'device_export',...deviceFilter});};
+        $('devicePrint').onclick=protect(async()=>{
+            const rows=(await get('devices',deviceFilter)).data;
+            const frame=document.createElement('iframe');frame.title='设备打印预览';frame.style.cssText='position:fixed;left:-10000px;width:900px;height:700px';document.body.append(frame);
+            const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><title>设备档案清单</title><style>body{font:14px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px}</style><body></body></html>');doc.close();
+            const heading=doc.createElement('h1');heading.textContent='设备档案清单';doc.body.append(heading);const meta=doc.createElement('p');meta.textContent='条件：'+JSON.stringify(deviceFilter)+'；共'+rows.length+'台；操作人：'+operator+'；时间：'+new Date().toLocaleString('zh-CN');doc.body.append(meta);
+            const table=doc.createElement('table');[['设备编号','设备名称','类型','所属大棚','指标或用途','单位'],...rows.map(d=>[d.device_code,d.device_name,deviceTypeLabels[d.device_type],d.greenhouse_name||'未绑定',d.greenhouse_id==null?'未绑定':deviceMetric(d),d.unit||'—'])].forEach((values,index)=>{const tr=doc.createElement('tr');values.forEach(value=>{const cell=doc.createElement(index?'td':'th');cell.textContent=value??'—';tr.append(cell);});table.append(tr);});doc.body.append(table);frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
+        });
         $('closeDevice').onclick = () => $('deviceDialog').close();
         $('closeDeviceHistory').onclick = () => $('deviceHistoryDialog').close();
         $('deviceForm').onsubmit = async e => {
@@ -466,7 +489,7 @@
             notice('');
             $('deviceError').textContent = '';
             try {
-                await post('device_create', values(e.target));
+                const submitted=values(e.target);await post(submitted.device_pk?'device_update':'device_create',submitted);
                 $('deviceDialog').close();
                 notice(await refreshAfterWrite(devicesLoad, '已保存设备'));
             } catch (err) {
