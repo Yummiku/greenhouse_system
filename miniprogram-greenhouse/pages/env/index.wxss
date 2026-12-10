@@ -1,0 +1,14 @@
+.card { background:#fff; border-radius:12rpx; padding:24rpx; margin:20rpx; }
+.row { display:flex; justify-content:space-between; align-items:center; padding:12rpx 0; }
+.title { font-weight:600; margin-bottom:12rpx; }
+.muted { color:#888; }
+.small { font-size:22rpx; margin-left:12rpx; }
+.value { color:#1b5e20; font-weight:600; }
+.link { color:#1b5e20; }
+.actions { display:flex; gap:16rpx; margin-top:16rpx; }
+.line { display:flex; justify-content:space-between; align-items:center; padding:12rpx 0; border-bottom:1rpx solid #f0f2f0; }
+.line-left { display:flex; flex-direction:column; }
+.tag { font-size:20rpx; padding:2rpx 10rpx; border-radius:8rpx; margin-left:10rpx; }
+.tag-ok { background:#e8f5e9; color:#1b5e20; }
+.tag-warn { background:#fff3e0; color:#b26a00; }
+.error { color:#b00020; margin-top:12rpx; }

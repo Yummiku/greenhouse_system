@@ -1,0 +1,19 @@
+<view class="card">
+  <view class="row">
+    <text class="title">{{name}} · 最近{{hours}}小时</text>
+    <button size="mini" bindtap="refresh">刷新</button>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view class="range" wx:if="{{max}}">最低 {{min}}　最高 {{max}}　共 {{points.length}} 个点</view>
+  <view class="chart">
+    <view class="bar" wx:for="{{bars}}" wx:key="t" style="height:{{item.h}}%"></view>
+  </view>
+</view>
+
+<view class="card">
+  <view class="title">明细</view>
+  <view class="line" wx:for="{{points}}" wx:key="sample_time">
+    <text>{{item.sample_time}}</text>
+    <text>{{item.value}}</text>
+  </view>
+</view>

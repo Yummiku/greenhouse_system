@@ -234,4 +234,23 @@
 		<servlet-name>DashboardServlet</servlet-name>
 		<url-pattern>/api/dashboard</url-pattern>
 	</servlet-mapping>
+	<!-- weather module (week 15, tangxinyu) -->
+	<servlet>
+		<servlet-name>WeatherServlet</servlet-name>
+		<servlet-class>greenhouse.weather.WeatherServlet</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>WeatherServlet</servlet-name>
+		<url-pattern>/api/weather</url-pattern>
+	</servlet-mapping>
+	<!-- collector task module (week 15, tangxinyu) -->
+	<servlet>
+		<servlet-name>CollectorTaskServlet</servlet-name>
+		<servlet-class>greenhouse.collector.CollectorTaskServlet</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>CollectorTaskServlet</servlet-name>
+		<url-pattern>/api/collector</url-pattern>
+	</servlet-mapping>
+
 </web-app>
