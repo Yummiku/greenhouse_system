@@ -168,7 +168,8 @@
                 meta.append(state);
                 const seconds = typeof card.age_seconds === "number" ? card.age_seconds : null;
                 if (seconds !== null) {
-                    meta.append(element("span", " · " + staleText(seconds)));
+                    // 状态由服务端按来源阈值判断，这里只显示“多少秒前更新”，不再用前端写死的 10 秒
+                    meta.append(element("span", " · " + seconds + " 秒前更新"));
                 }
             }
             box.append(meta);
