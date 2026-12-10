@@ -59,6 +59,7 @@ function login() {
 }
 module.exports = {
     get: data => request('/api/mini/greenhouses', data),
+    feedback: (data, method) => request('/api/mini/work-feedback', data, method),
     notices: data => request('/api/mini/work-notices', data),
     login,
     bind: text => request('/api/week08/auth', {

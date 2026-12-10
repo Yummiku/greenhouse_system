@@ -7,6 +7,7 @@
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>通知公告</title>
     <%@ include file="/home/frame/frame_style.jsp" %>
+    <style>body [id^="notice-"][hidden] { display: none !important; }</style>
 </head>
 <body class="page-header-fixed" data-notice-api="<%=request.getContextPath()%>/api/work-notices">
 <%@ include file="/home/frame/frame_header.jsp" %>
@@ -28,6 +29,7 @@
                 </fieldset>
                 <label>发布日期从 <input name="date_from" type="date" class="form-control"></label>
                 <label>至 <input name="date_to" type="date" class="form-control"></label>
+                <label>排序 <select name="sort" class="form-control"><option value="newest">最新优先</option><option value="oldest">最早优先</option></select></label>
                 <button class="btn green">查询</button>
                 <button class="btn default" type="reset">重置</button>
             </form>

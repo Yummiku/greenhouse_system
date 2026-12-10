@@ -1,0 +1,13 @@
+<view class="page">
+  <view class="toolbar">
+    <input placeholder="反馈标题" maxlength="100" value="{{title}}" bindinput="titleInput"/>
+    <textarea placeholder="请描述你的建议或问题" maxlength="3000" value="{{body}}" bindinput="bodyInput"/>
+    <button bindtap="submit" disabled="{{sending}}">提交反馈</button>
+  </view>
+  <view class="card">我的反馈 · 共 {{total}} 条 · 处理率 {{rate}}</view>
+  <view wx:if="{{error}}" class="error">{{error}}<button bindtap="refresh">重新读取</button></view>
+  <view wx:for="{{items}}" wx:key="id" class="card" bindtap="detail" data-id="{{item.id}}">
+    <view>#{{item.id}} {{item.title}}</view><view>{{labels[item.status]}} · {{item.created_at}}</view>
+  </view>
+  <button wx:if="{{items.length < total}}" bindtap="more" disabled="{{loading}}">加载更多</button>
+</view>

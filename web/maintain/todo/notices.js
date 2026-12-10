@@ -38,7 +38,7 @@
         el('title').textContent = detail ? notice.title : editing ? '编辑公告' : '新建公告';
         el('body').textContent = detail ? notice.body : '';
         el('error').textContent = '';
-        el('fields').hidden = el('fields').disabled = el('save').hidden = detail;
+        el('fields').hidden = el('fields').disabled = el('save').hidden = el('save').disabled = detail;
         if (editing) {
             form.elements.title.value = editing.title;
             form.elements.body.value = editing.body;
@@ -128,6 +128,7 @@
     el('next').onclick = () => { page++; load().catch(error); };
     form.onsubmit = async event => {
         event.preventDefault();
+        if (el('save').hidden || el('save').disabled) return;
         const fields = Object.fromEntries(new FormData(form));
         if (editing) Object.assign(fields, {id: editing.id, version: editing.version});
         el('save').disabled = true;

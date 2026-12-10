@@ -1,0 +1,77 @@
+第15周本机隔离验收：73 项通过。
+MySQL 8 / Tomcat 10.1 / Chrome；小程序使用测试绑定会话。
+
+PASS migrations and rerun
+PASS isolated Tomcat
+PASS three web logins
+PASS JSP work.jsp
+PASS JSP notices.jsp
+PASS JSP work-dashboard.jsp
+PASS JSP feedback.jsp
+PASS manager assigns task
+PASS assignment returns separate sent result
+PASS recipient reads real reminder via message API
+PASS assignment message author, recipient, task id and deadline
+PASS other worker cannot read reminder
+PASS worker isolation
+PASS other worker detail denied
+PASS cannot skip starting task
+PASS other worker write denied
+PASS worker starts task
+PASS worker finishes task
+PASS duplicate completion rejected
+PASS progress history
+PASS assigner sees completed state and same feedback
+PASS completed task cannot be deleted
+PASS report filters
+PASS announcement draft
+PASS draft hidden
+PASS publish draft
+PASS published notice visible
+PASS feedback creation returns its ID
+PASS other worker cannot see feedback
+PASS author correction
+PASS stale withdrawal rejected
+PASS ordinary worker cannot reply
+PASS reply creates real recipient inbox message
+PASS author sees result and handler/time
+PASS bound mobile credential submits feedback
+PASS mobile personal processing rate
+PASS author withdraws pending record
+PASS combined report filters and sorting
+PASS dashboard excludes withdrawn denominator
+PASS unauthenticated mobile feedback rejected
+PASS failed notification preserves exactly one saved reply
+PASS retry cannot double reply
+Baseline save button visible: true
+PASS manager read-only announcement hides save
+PASS manager read-only task hides confirm
+PASS manager creates and edits draft from browser
+PASS feedback CSV and print preview contain real records
+PASS worker read-only announcement hides save
+PASS worker read-only task hides confirm
+PASS announcement report reverses sort across published and draft
+PASS test-bound mobile session reads published announcement
+PASS withdraw announcement
+PASS withdrawn detail hidden
+PASS withdrawn mobile detail hidden
+PASS worker announcement report omits withdrawn items
+PASS dashboard sample 4 total, 1 complete, 25 percent, 2 overdue
+PASS personal count excludes tasks assigned to others
+PASS personal task count respects creation window
+PASS reversed dashboard range rejected
+PASS message outage leaves task saved and reports separate failure
+PASS exactly one task saved after reminder failure
+PASS reassignment sends reminder for same task
+PASS reassignment moves task visibility
+PASS ordinary edit succeeds
+PASS stale edit cannot repeat reassignment
+PASS only new assignee can read reassignment as recipient
+PASS unchanged assignee does not receive duplicate reminder
+PASS disabled recipient rejected before task and reminder
+PASS rejected assignment leaves no task
+PASS self assignment saves without a reminder
+PASS delete requires valid CSRF token
+PASS pending task can be deleted
+PASS deleted task no longer accessible
+PASS mobile rejects unauthenticated requests

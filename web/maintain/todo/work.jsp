@@ -8,6 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>待办事项</title>
     <%@ include file="/home/frame/frame_style.jsp" %>
+    <style>body [id^="work-"][hidden] { display: none !important; }</style>
 </head>
 <body class="page-header-fixed" data-work-api="<%=request.getContextPath()%>/api/work-tasks">
 <%@ include file="/home/frame/frame_header.jsp" %>

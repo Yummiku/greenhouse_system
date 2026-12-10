@@ -24,7 +24,7 @@
             get('mine').textContent = '分派给我的待办 ' + data.my_assigned_total;
             get('summary').textContent = '待办 ' + data.total + '　已完成 ' + data.completed + '　完成率 ' + rate
                 + '　当前逾期 ' + data.overdue + '　公告 ' + data.announcement_total;
-            get('feedback').textContent = '建议反馈 ' + data.feedback;
+            get('feedback').textContent = '建议反馈 ' + data.feedback + '，处理率 ' + (data.feedback_summary.processing_rate == null ? '—' : data.feedback_summary.processing_rate.toFixed(1) + '%');
             get('chart').replaceChildren();
             if (!data.total) get('chart').textContent = '日期范围内暂无待办';
             for (const [label, key] of [['待处理', 'pending'], ['处理中', 'in_progress'], ['已完成', 'completed']]) {

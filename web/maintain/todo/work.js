@@ -89,7 +89,7 @@
         const progress = mode === 'start' || mode === 'complete';
         byId('fields').hidden = byId('fields').disabled = !fields;
         byId('progress').hidden = byId('progress').disabled = !progress;
-        byId('save').hidden = mode === 'detail';
+        byId('save').hidden = byId('save').disabled = mode === 'detail';
         byId('error').textContent = '';
         byId('dialog-title').textContent = {
             create: '新增待办', edit: '编辑待办', detail: '待办详情', start: '开始处理', complete: '完成待办'

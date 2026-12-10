@@ -123,7 +123,9 @@ public class WorkNoticeServlet extends HttpServlet {
             COUNT(CASE WHEN n.status='published' THEN 1 END) published,
             COUNT(CASE WHEN n.status='withdrawn' THEN 1 END) withdrawn
             """ + FROM + where, args.toArray()).getJSONObject(0);
-        String sql = SELECT + FROM + where + " ORDER BY COALESCE(n.published_at,n.updated_at) DESC,n.id DESC";
+        String direction = "oldest".equals(parameter(q, "sort")) ? " ASC" : " DESC";
+        String sql = SELECT + FROM + where + " ORDER BY COALESCE(n.published_at,n.updated_at)"
+            + direction + ",n.id" + direction;
         if (action.equals("list")) {
             long page = parameter(q, "page").isEmpty() ? 1 : number(q, "page", 1);
             if (page > Integer.MAX_VALUE) throw new Problem(400, "页码无效");

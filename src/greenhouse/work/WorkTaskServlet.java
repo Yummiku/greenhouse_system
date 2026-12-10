@@ -187,12 +187,19 @@ public class WorkTaskServlet extends HttpServlet {
         long announcements = rows(db, "SELECT COUNT(*) total FROM greenhouse_work_notice n WHERE n.deleted_at IS NULL"
             + noticeScope, noticeArgs.toArray()).getJSONObject(0).getLong("total");
         long total = summary.getLong("total");
+        String feedbackScope = " WHERE f.created_at>=? AND f.created_at<?";
+        List<Object> feedbackArgs = new ArrayList<>(List.of(start.atStartOfDay(), end.plusDays(1).atStartOfDay()));
+        if (!actor.manages()) {
+            feedbackScope += " AND f.author_id=?";
+            feedbackArgs.add(actor.id);
+        }
+        JSONObject feedback = WorkFeedbackServlet.summary(db, feedbackScope, feedbackArgs.toArray());
         return summary.put("completion_rate", total == 0 ? JSONObject.NULL : 100.0 * summary.getLong("completed") / total)
             .put("my_assigned_total", rows(db, """
                 SELECT COUNT(*) total FROM greenhouse_work_task
                 WHERE deleted_at IS NULL AND assignee_id=? AND created_at>=? AND created_at<?
                 """, actor.id, start.atStartOfDay(), end.plusDays(1).atStartOfDay()).getJSONObject(0).getLong("total"))
-            .put("announcement_total", announcements).put("feedback", "未接入").put("date_from", start.toString())
+            .put("announcement_total", announcements).put("feedback_summary", feedback).put("feedback", feedback.getLong("replied") + " 条已回复").put("date_from", start.toString())
             .put("date_to", end.toString()).put("updated_at", OffsetDateTime.now(ZoneId.of("Asia/Shanghai")).toString());
     }
 
