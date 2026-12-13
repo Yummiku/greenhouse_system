@@ -12,14 +12,16 @@ import org.json.JSONObject;
 public final class AlarmMobileFilter implements Filter {
     @Override public void doFilter(ServletRequest request,ServletResponse response,FilterChain chain)throws IOException,ServletException {
         var q=(HttpServletRequest)request;var p=(HttpServletResponse)response;String action=q.getParameter("action");
-        if(action!=null&&action.startsWith("alarm_")) {
+        if(action!=null&&(action.startsWith("alarm_")||action.startsWith("control_")||action.startsWith("threshold_"))) {
             p.setContentType("application/json;charset=UTF-8");p.setHeader("Cache-Control","no-store");
             try {
                 AlarmMobileIdentity.require(q.getHeader("X-Week08-Token"));
-                if(!q.getMethod().equals("GET")){AlarmServlet.reply(p,405,"小程序报警仅提供GET只读查询",null);return;}
-                String read=action.substring(6);
-                if(!Set.of("list","detail","stats","options").contains(read)){AlarmServlet.reply(p,403,"小程序报警只读，不允许维护",null);return;}
-                AlarmServlet.reply(p,200,"成功",AlarmQueries.read(q,read));
+                if(!q.getMethod().equals("GET")){AlarmServlet.reply(p,405,"小程序业务仅提供GET只读查询",null);return;}
+                boolean control=action.startsWith("control_");
+                boolean threshold=action.startsWith("threshold_");
+                String read=action.substring(threshold?10:control?8:6);
+                if(!Set.of("list","detail","stats","options").contains(read)){AlarmServlet.reply(p,403,"小程序业务只读，不允许维护",null);return;}
+                AlarmServlet.reply(p,200,"成功",threshold?greenhouse.threshold.ThresholdMobileQueries.read(q,read):control?greenhouse.control.ControlServlet.read(q,read):AlarmQueries.read(q,read));
             }catch(SecurityException e){AlarmServlet.reply(p,401,e.getMessage(),null);}
             catch(IllegalArgumentException e){AlarmServlet.reply(p,400,e.getMessage(),null);}
             catch(Exception e){q.getServletContext().log("Alarm mobile read unavailable; verify authentication and migrations");AlarmServlet.reply(p,503,"报警读取暂不可用，请稍后重试",null);}

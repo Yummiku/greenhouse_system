@@ -39,7 +39,12 @@ public final class AlarmCurrentState {
         if(!text(d,"device_type").equals("sensor")){state(d,"NOT_SAMPLING_DEVICE","控制设备不作为采样报警源");return;}
         var rule=one(c,"SELECT id,lower_limit,upper_limit,unit,updated_at FROM threshold_rule WHERE greenhouse_id=? AND metric_type=? AND active_slot=1",house,metric);d.put("effective_rule",rule);
         if(rule==null||!text(rule,"unit").equals(text(d,"unit"))){state(d,"NO_EFFECTIVE_RULE","当前无有效匹配规则，已有事件不作正常恢复");return;}
+        var changed=one(c,"SELECT COUNT(*) n FROM environment_sample e LEFT JOIN environment_sample_revision r ON r.sample_id=e.id WHERE e.greenhouse_id=? AND e.device_pk=? AND e.metric_type=? AND (e.is_deleted=1 OR r.id IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM environment_sample newer WHERE newer.greenhouse_id=e.greenhouse_id AND newer.device_pk=e.device_pk AND newer.metric_type=e.metric_type AND newer.is_deleted=0 AND newer.id>e.id AND newer.sample_time>=e.sample_time)",house,device,metric);
+        if(changed!=null&&number(changed,"n")>0){state(d,"NEEDS_NEW_SAMPLE","原采样已更正或逻辑删除，历史报警快照保留，等待新的有效采样，不按修改值重算");return;}
         var sample=one(c,"SELECT id,device_pk,metric_type,value,unit,sample_time,received_at,source,updated_at FROM environment_sample WHERE greenhouse_id=? AND device_pk=? AND metric_type=? AND is_deleted=0 ORDER BY sample_time DESC,id DESC LIMIT 1",house,device,metric);d.put("sample",sample);
+        // Do not fall back to an older normal value after the latest manual sample was deleted.
+        var latest=one(c,"SELECT id,is_deleted FROM environment_sample WHERE greenhouse_id=? AND device_pk=? AND metric_type=? ORDER BY sample_time DESC,id DESC LIMIT 1",house,device,metric);
+        if(latest!=null&&number(latest,"is_deleted")!=0){state(d,"NEEDS_NEW_SAMPLE","最近采样已逻辑删除，历史事件保留，等待新的有效采样，不回退为旧值正常");return;}
         if(sample==null)return;
         var task=one(c,"SELECT state,outcome,event_id,last_error_code,completed_at FROM alarm_sample_task WHERE sample_id=?",number(sample,"id"));d.put("judgement",task);
         if(task==null){state(d,"NOT_EVALUATED","采样尚无判定任务，不能认定正常");return;}

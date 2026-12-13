@@ -1,0 +1,9 @@
+const api=require('../../utils/api');
+const states={pending:'待执行',dispatched:'等待回执',success:'成功（模拟）',failed:'失败（模拟）',timeout:'超时',cancelled:'已取消'};
+Page({data:{items:[],stateKeys:['',...Object.keys(states)],stateNames:['全部状态',...Object.values(states)],stateIndex:0,house:'',start:'',end:'',page:1,total:0,busy:false,error:'',loaded:false,stats:null,detail:null},
+onLoad(){this.applied={};this.load(1);},input(e){this.setData({[e.currentTarget.dataset.field]:e.detail.value});},pick(e){this.setData({stateIndex:Number(e.detail.value)});},
+query(){this.applied={greenhouse_id:this.data.house,state:this.data.stateKeys[this.data.stateIndex],start:this.data.start,end:this.data.end};this.load(1);},
+async load(page){if(this.data.busy)return;this.setData({busy:true,error:'',loaded:false});if(page===1)this.setData({items:[],stats:null});try{const r=await api.request('control_list',{...this.applied,page,size:10});const values=r.items.map(x=>({...x,state_label:states[x.state],action_label:x.command_action==='on'?'开启':'关闭'}));this.setData({items:[...new Map([...(page===1?[]:this.data.items),...values].map(x=>[x.id,x])).values()],total:r.total,page:r.page,stats:{...r.stats,rate:r.stats.success_rate==null?'暂无已结束执行':(Number(r.stats.success_rate)*100).toFixed(1)+'%'},loaded:true});}catch(e){this.setData({error:e.message});}finally{this.setData({busy:false});wx.stopPullDownRefresh();}},
+refresh(){return this.load(1);},onPullDownRefresh(){return this.refresh();},next(){if(this.data.items.length<Number(this.data.total))this.load(this.data.page+1);},
+async detail(e){this.setData({detail:null,error:''});try{const d=await api.request('control_detail',{id:e.currentTarget.dataset.id});this.setData({detail:{...d,state_label:states[d.state]}});}catch(e){this.setData({error:e.message});}},close(){this.setData({detail:null});}
+});

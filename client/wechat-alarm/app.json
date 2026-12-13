@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/login/index", "pages/alarms/index", "pages/detail/index"],
+  "pages": ["pages/login/index", "pages/alarms/index", "pages/detail/index", "pages/control/index", "pages/threshold/index"],
   "window": {"navigationBarTitleText": "农业大棚报警", "navigationBarBackgroundColor": "#1e3930", "navigationBarTextStyle": "white", "backgroundColor": "#f5f7f5"},
   "style": "v2",
   "sitemapLocation": "sitemap.json"
