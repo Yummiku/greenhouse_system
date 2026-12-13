@@ -13,18 +13,12 @@ CREATE TABLE IF NOT EXISTS collector_watermark (
     PRIMARY KEY (platform, device_pk, metric_type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 用现有真实采样初始化水位，避免第一次补采从当天 0 点重新拉一遍
+-- 以每项任务当前大棚和设备的有效实采初始化，保留已有独立水位。
 INSERT INTO collector_watermark (platform, device_pk, metric_type, last_sample_time, last_run_at)
-SELECT 'testfood-guzhen', 2, 'air_temperature', MAX(sample_time), NOW()
-FROM environment_sample WHERE source='real' AND metric_type='air_temperature'
-ON DUPLICATE KEY UPDATE last_sample_time = GREATEST(COALESCE(last_sample_time, VALUES(last_sample_time)), VALUES(last_sample_time));
-
-INSERT INTO collector_watermark (platform, device_pk, metric_type, last_sample_time, last_run_at)
-SELECT 'testfood-guzhen', 4, 'air_humidity', MAX(sample_time), NOW()
-FROM environment_sample WHERE source='real' AND metric_type='air_humidity'
-ON DUPLICATE KEY UPDATE last_sample_time = GREATEST(COALESCE(last_sample_time, VALUES(last_sample_time)), VALUES(last_sample_time));
-
-INSERT INTO collector_watermark (platform, device_pk, metric_type, last_sample_time, last_run_at)
-SELECT 'testfood-guzhen', 10, 'illuminance', MAX(sample_time), NOW()
-FROM environment_sample WHERE source='real' AND metric_type='illuminance'
-ON DUPLICATE KEY UPDATE last_sample_time = GREATEST(COALESCE(last_sample_time, VALUES(last_sample_time)), VALUES(last_sample_time));
+SELECT t.platform, t.device_pk, t.metric_type, MAX(s.sample_time), MAX(s.sample_time)
+FROM collector_task t
+LEFT JOIN environment_sample s ON s.greenhouse_id=t.greenhouse_id
+    AND s.device_pk=t.device_pk AND s.metric_type=t.metric_type
+    AND s.source='real' AND s.is_deleted=0
+GROUP BY t.platform, t.device_pk, t.metric_type
+ON DUPLICATE KEY UPDATE last_sample_time=COALESCE(VALUES(last_sample_time),collector_watermark.last_sample_time);

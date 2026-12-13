@@ -253,13 +253,15 @@ public class WeatherServlet extends HttpServlet {
             s.executeUpdate();
         }
 
-        try (PreparedStatement s = c.prepareStatement(
-                "INSERT INTO weather_fetch_log (region_id, observed_at, status, error_message) VALUES (?,?,?,?)")) {
-            s.setLong(1, regionId);
-            s.setTimestamp(2, observed);
-            s.setString(3, status);
-            s.setString(4, error);
-            s.executeUpdate();
+        if ("api".equals(source)) {
+            try (PreparedStatement s = c.prepareStatement(
+                    "INSERT INTO weather_fetch_log (region_id, observed_at, status, error_message) VALUES (?,?,?,?)")) {
+                s.setLong(1, regionId);
+                s.setTimestamp(2, observed);
+                s.setString(3, status);
+                s.setString(4, error);
+                s.executeUpdate();
+            }
         }
 
         JSONObject lastOk = lastSuccess(c, regionId);

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$ProjectRoot, [string]$Java = 'java.exe')
+﻿param([Parameter(Mandatory=$true)][string]$ProjectRoot, [string]$Java = 'java.exe')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $tools = Join-Path $root 'client\external-puller'
@@ -21,13 +21,15 @@ function Save-Status($state,$code,$accepted,$duplicated,$rejected) {
 
 # ---------------------------------------------------------------- 数据库连接
 $mysqlExe = $null
-foreach ($candidate in @('mysql.exe', 'C:\Program Files\MySQL\MySQL Server 26.10\bin\mysql.exe')) {
+foreach ($candidate in @('mysql.exe', 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe', 'C:\Program Files\MySQL\MySQL Server 26.10\bin\mysql.exe')) {
     try { $found = (Get-Command $candidate -ErrorAction Stop).Source; if ($found) { $mysqlExe = $found; break } } catch { }
 }
+$dbPort = 3366
 $dbName = 'greenhouse_system'; $dbUser = 'root'; $dbPass = ''
 $propertyFile = Join-Path $root 'web\WEB-INF\greenhouse.local.properties'
 if (Test-Path -LiteralPath $propertyFile) {
     foreach ($line in (Get-Content -LiteralPath $propertyFile -Encoding UTF8)) {
+        if ($line -match '^\s*greenhouse\.db\.port\s*=\s*(\d+)\s*$') { $dbPort = [int]$Matches[1] }
         if ($line -match '^\s*greenhouse\.db\.name\s*=\s*(.+)$') { $dbName = $Matches[1].Trim() }
         if ($line -match '^\s*greenhouse\.db\.user\s*=\s*(.+)$') { $dbUser = $Matches[1].Trim() }
         if ($line -match '^\s*greenhouse\.db\.password\s*=\s*(.+)$') { $dbPass = $Matches[1].Trim() }
@@ -39,7 +41,7 @@ function Db-Query($sql) {
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     $env:MYSQL_PWD = $dbPass
-    try { return (& $mysqlExe -h 127.0.0.1 -u $dbUser -N -B -e $sql 2>$null | Out-String).Trim() }
+    try { return (& $mysqlExe -h 127.0.0.1 -P $dbPort -u $dbUser -N -B -e $sql 2>$null | Out-String).Trim() }
     finally { $ErrorActionPreference = $old }
 }
 function Db-Exec($sql) {
@@ -47,7 +49,7 @@ function Db-Exec($sql) {
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     $env:MYSQL_PWD = $dbPass
-    try { & $mysqlExe -h 127.0.0.1 -u $dbUser -e $sql 2>$null | Out-Null }
+    try { & $mysqlExe -h 127.0.0.1 -P $dbPort -u $dbUser -e $sql 2>$null | Out-Null }
     finally { $ErrorActionPreference = $old }
 }
 function Sql-Safe($text) {
