@@ -112,6 +112,7 @@
                 <option value="notice">通知</option>
                 <option value="task">任务</option>
                 <option value="system">系统</option>
+                <option value="alarm">报警</option>
               </select>
             </div>
 
@@ -244,7 +245,7 @@
         <table class="table table-bordered">
           <tbody>
           <tr><th style="width: 110px;">类型</th><td id="detail_type">—</td></tr>
-          <tr><th>发送人ID</th><td id="detail_sender">—</td></tr>
+          <tr><th>发送方</th><td id="detail_sender">—</td></tr>
           <tr><th>接收人ID</th><td id="detail_recipient">—</td></tr>
           <tr><th>状态</th><td id="detail_status">—</td></tr>
           <tr><th>发送时间</th><td id="detail_sent_at">—</td></tr>
@@ -255,6 +256,7 @@
         <p id="detail_error" class="text-danger"></p>
       </div>
       <div class="modal-footer">
+        <a id="detail_alarm_link" class="btn blue" hidden style="display:none">查看报警事件</a>
         <button type="button" class="btn default" data-dismiss="modal">关闭</button>
       </div>
     </div>
@@ -263,7 +265,7 @@
 
 <%@ include file="/home/frame/frame_footer.jsp" %>
 <%@ include file="/home/frame/frame_javascript.jsp" %>
-<script src="<%= request.getContextPath() %>/maintain/message/message_inbox.js"></script>
+<script src="<%= request.getContextPath() %>/maintain/message/message_inbox.js?v=20261210-alarm"></script>
 
 </body>
 </html>

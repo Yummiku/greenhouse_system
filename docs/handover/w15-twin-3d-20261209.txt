@@ -1,0 +1,24 @@
+数字孪生WebGL 3D增补交付 2026-12-09
+
+需求：教师明确要求3D场景及棚内可点击设备。现有SVG等距图不再作为正常展示路径。
+
+实现
+1. twin-3d.js使用本地Three.js r160，PerspectiveCamera + WebGLRenderer，实体棚架、透明棚膜、种植区、步道、悬挂传感器与土壤探头。无需外部模型/CDN。
+2. 园区按实际大棚档案创建；进入后按当前绑定device_pk逐台去重展示，不再把同指标的多设备合成一个场景点。控制设备仅展示档案。
+3. 标签投影到三维坐标，键盘可聚焦/打开；设备实体通过Raycaster拾取。鼠标拖动旋转、Shift拖动平移、滚轮/按钮缩放、恢复视角。页面隐藏时不重绘，场景改变释放几何与材质。
+4. twin.js保持会话API、epoch迟到响应隔离、映射过滤、报警来源及历史趋势。设备详情与指标汇总入口分开：设备入口带device_pk，核对响应设备ID及样本设备ID，不借用别台设备读数。
+5. EnvironmentServlet dashboard新增可选device_pk，统一限制summary/trend/latest并返回device_pk；省略时维持原指标汇总。只改前端不更新后端将明确报设备详情接口未确认，避免展示错误统计。
+6. 无WebGL/库不可用时明确显示“3D不可用 · 二维备用”和加速提示；不将备用SVG称为3D。没有改外部采集周期、登录、权限或写入采样。
+
+真实性边界
+位置为棚内示意排布，棚体归一化展示，不是实际安装坐标/测绘。真实、人工、模拟来源沿用业务数据；不通过图形动画推断设备在线，也不伪造执行回执。
+
+检查
+tests/Twin3DCheck.cjs：实际WebGL透视绘制、鼠标旋转、恢复、设备实体拾取、标签详情、逐台查询、不匹配样本拒绝、重绑/切棚、390px及库缺失降级；业务API为本地夹具。
+既有TwinAlarmViewCheck/TwinAlarmUiCheck/TwinUiCheck仍回归；后两者未加载3D脚本，验证二维备用路径和业务状态消费。Java/JSP编译亦检查。
+需虚拟机实际运行：WebGL/显卡驱动、当前绑定设备与读数、同指标不同设备、报警跳转和恢复。没有宣称老师已验收。
+
+依赖出处
+https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js
+https://github.com/mrdoob/three.js/tree/r160
+MIT许可证随web/assets/vendor/three-r160/LICENSE分发。选用固定版本便于旧JSP环境离线运行，本次不改用运行时网络CDN。

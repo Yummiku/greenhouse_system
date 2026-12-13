@@ -15,8 +15,15 @@
             ]);
             var count=Number(results[0].data.unread);
             if(!Number.isSafeInteger(count) || count<0)throw new Error("消息统计暂不可用");
+            var alarms=Number(results[0].data.unreadAlarms || 0);
+            var hasAlarm=Number.isSafeInteger(alarms) && alarms>0;
+            badge.classList.toggle("badge-danger",hasAlarm);
+            badge.classList.toggle("badge-default",!hasAlarm);
             badge.hidden=count===0;badge.style.display=count>0?"inline-block":"none";badge.textContent=count>99?"99+":String(count);
-            summary.textContent=count?"你有 "+count+" 条未读消息":"暂无未读消息";toggle.setAttribute("aria-label","我的消息，未读 "+count+" 条");
+            summary.textContent=(count?"你有 "+count+" 条未读消息":"暂无未读消息")
+                +(hasAlarm?"，含 "+alarms+" 条报警":"");
+            toggle.setAttribute("aria-label","我的消息，"+summary.textContent);
+            toggle.title=hasAlarm?alarms+" 条未读报警":"我的消息";
             list.textContent="";
             var rows=results[1].data.list || [];
             if(!rows.length){var empty=document.createElement("li");empty.style.padding="12px 16px";empty.textContent="暂无消息";list.appendChild(empty);}
@@ -31,6 +38,7 @@
         } catch(error) {
             badge.hidden=true;badge.style.display="none";summary.textContent=error.status===401?"登录已失效，请重新登录":"消息暂不可用，点击查看全部消息重试";
             toggle.setAttribute("aria-label","我的消息，暂时无法获取未读数量");list.textContent="";
+            toggle.title="我的消息";
         } finally {pending=false;if(dirty){dirty=false;refresh();}}
     }
     toggle.addEventListener("click",refresh);

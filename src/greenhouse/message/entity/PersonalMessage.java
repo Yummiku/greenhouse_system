@@ -3,6 +3,8 @@ package greenhouse.message.entity;
 import java.time.LocalDateTime;
 
 public class PersonalMessage {
+    public static final String TYPE_ALARM = "alarm";
+
     private Long id;
     private String title;
     private String content;

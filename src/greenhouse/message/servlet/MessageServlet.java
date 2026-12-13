@@ -26,6 +26,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 个人消息接口 /api/messages。
@@ -36,6 +37,7 @@ public class MessageServlet extends HttpServlet {
 
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final Pattern ALARM_TITLE = Pattern.compile("^报警 #([1-9][0-9]{0,18}) · ");
 
     private static final String ROLE_ADMIN = "1";
     private static final String ROLE_MANAGER = "2";
@@ -302,6 +304,11 @@ public class MessageServlet extends HttpServlet {
         data.put("updatedAt", formatTime(message.getUpdatedAt()));
         data.put("read", message.getReadAt() != null);
         data.put("asRecipient", visibleAsRecipient);
+        if (PersonalMessage.TYPE_ALARM.equals(message.getMessageType())) {
+            // System alarm titles carry the immutable event number. Expose only a numeric id.
+            var match = ALARM_TITLE.matcher(nullToEmpty(message.getTitle()));
+            if (match.find()) data.put("alarmEventId", match.group(1));
+        }
         ok(response, data);
     }
 
@@ -327,6 +334,7 @@ public class MessageServlet extends HttpServlet {
         JSONObject data = new JSONObject();
         data.put("total", stats.getTotal());
         data.put("unread", stats.getUnread());
+        data.put("unreadAlarms", stats.getUnreadAlarms());
         data.put("read", stats.getRead());
         data.put("byType", byType);
         ok(response, data);
@@ -398,6 +406,10 @@ public class MessageServlet extends HttpServlet {
             reject(response, 400, "消息类型不能超过" + TYPE_MAX + "字");
             return;
         }
+        if (PersonalMessage.TYPE_ALARM.equalsIgnoreCase(messageType)) {
+            reject(response, 400, "报警消息由系统生成");
+            return;
+        }
         if (content.length() > CONTENT_MAX) {
             reject(response, 400, "消息正文不能超过" + CONTENT_MAX + "字");
             return;
@@ -459,6 +471,10 @@ public class MessageServlet extends HttpServlet {
         }
         if (messageType.length() > TYPE_MAX) {
             reject(response, 400, "消息类型不能超过" + TYPE_MAX + "字");
+            return;
+        }
+        if (PersonalMessage.TYPE_ALARM.equalsIgnoreCase(messageType)) {
+            reject(response, 400, "报警消息由系统生成");
             return;
         }
         if (content.length() > CONTENT_MAX) {
@@ -529,6 +545,10 @@ public class MessageServlet extends HttpServlet {
         if (!STATUS_DRAFT.equals(message.getSendStatus())
                 || message.getWithdrawnAt() != null) {
             reject(response, 409, "该消息不是草稿，不能发送");
+            return;
+        }
+        if (PersonalMessage.TYPE_ALARM.equalsIgnoreCase(message.getMessageType())) {
+            reject(response, 400, "报警消息由系统生成");
             return;
         }
         // 发送时重新校验接收人：保存草稿后接收人可能已被停用或删除。
@@ -880,6 +900,9 @@ public class MessageServlet extends HttpServlet {
         }
         if ("system".equals(messageType)) {
             return "系统";
+        }
+        if (PersonalMessage.TYPE_ALARM.equals(messageType)) {
+            return "报警";
         }
         return messageType;
     }

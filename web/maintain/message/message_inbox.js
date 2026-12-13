@@ -35,7 +35,7 @@
     var lastRows = [];
     var lastTotal = 0;
 
-    var TYPE_LABELS = { notice: "通知", task: "任务", system: "系统" };
+    var TYPE_LABELS = { notice: "通知", task: "任务", system: "系统", alarm: "报警" };
 
     function showFailure(target, message) {
         target.textContent = message;
@@ -84,19 +84,30 @@
 
     async function openDetail(id) {
         var errorText = document.getElementById("detail_error");
+        var alarmLink = document.getElementById("detail_alarm_link");
+        alarmLink.hidden = true;
+        alarmLink.style.display = "none";
+        alarmLink.removeAttribute("href");
         errorText.textContent = "";
         try {
             var result = await window.GHApi.get("/api/messages", { action: "detail", id: id });
             var data = result.data || {};
             document.getElementById("detail_title").textContent = data.title || "消息详情";
             document.getElementById("detail_type").textContent = typeLabel(data.messageType);
-            document.getElementById("detail_sender").textContent = data.senderId;
+            document.getElementById("detail_sender").textContent = data.messageType === "alarm"
+                    ? "系统" : data.senderId;
             document.getElementById("detail_recipient").textContent = data.recipientId;
             document.getElementById("detail_status").textContent = data.sendStatus === "draft"
                     ? "草稿" : (data.withdrawnAt ? "已撤回" : "已发送");
             document.getElementById("detail_sent_at").textContent = data.sentAt || "未发送";
             document.getElementById("detail_read_at").textContent = data.readAt || "未读";
             document.getElementById("detail_content").textContent = data.content || "（无正文）";
+            if (data.messageType === "alarm" && /^[1-9][0-9]{0,18}$/.test(data.alarmEventId)) {
+                alarmLink.href = window.GH_CONTEXT_PATH
+                    + "/maintain/alarm/index.jsp?eventId=" + encodeURIComponent(data.alarmEventId);
+                alarmLink.hidden = false;
+                alarmLink.style.display = "";
+            }
             if (window.jQuery) {
                 window.jQuery("#message_detail_modal").modal("show");
             }

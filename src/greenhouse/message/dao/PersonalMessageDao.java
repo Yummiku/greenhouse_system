@@ -78,9 +78,12 @@ public class PersonalMessageDao {
             long total = 0;
             long unread = 0;
             long read = 0;
+            long unreadAlarms = 0;
             String countSql = "SELECT COUNT(*) AS total, "
                     + "SUM(CASE WHEN read_at IS NULL THEN 1 ELSE 0 END) AS unread_count, "
-                    + "SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) AS read_count "
+                    + "SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) AS read_count, "
+                    + "SUM(CASE WHEN read_at IS NULL AND message_type = '"
+                    + PersonalMessage.TYPE_ALARM + "' THEN 1 ELSE 0 END) AS unread_alarms "
                     + "FROM personal_message " + condition.sql;
             try (PreparedStatement statement = connection.prepareStatement(countSql)) {
                 bind(statement, condition.params);
@@ -89,11 +92,12 @@ public class PersonalMessageDao {
                         total = resultSet.getLong("total");
                         unread = resultSet.getLong("unread_count");
                         read = resultSet.getLong("read_count");
+                        unreadAlarms = resultSet.getLong("unread_alarms");
                     }
                 }
             }
 
-            MessageStats stats = new MessageStats(total, unread, read);
+            MessageStats stats = new MessageStats(total, unread, read, unreadAlarms);
             String typeSql = "SELECT message_type, COUNT(*) AS type_count "
                     + "FROM personal_message " + condition.sql
                     + " GROUP BY message_type ORDER BY type_count DESC";
@@ -291,31 +295,33 @@ public class PersonalMessageDao {
      */
     public long createSent(int senderId, int recipientId, String title,
                            String content, String messageType) throws SQLException {
+        Db db = new Db(DB_NAME);
+        try {
+            return createSent(db.getConnection(), senderId, recipientId, title, content, messageType);
+        } finally {
+            db.close();
+        }
+    }
 
+    /** Uses the caller's connection, so inserts can commit with the triggering business record. */
+    public static long createSent(Connection connection, int senderId, int recipientId, String title,
+                                  String content, String messageType) throws SQLException {
         String sql = "INSERT INTO personal_message"
                 + "(title, content, message_type, sender_id, recipient_id, send_status, sent_at) "
                 + "VALUES(?, ?, ?, ?, ?, 'sent', NOW())";
-
-        Db db = new Db(DB_NAME);
-        try {
-            Connection connection = db.getConnection();
-            try (PreparedStatement statement = connection.prepareStatement(
-                    sql, Statement.RETURN_GENERATED_KEYS)) {
-                statement.setString(1, title);
-                statement.setString(2, content);
-                statement.setString(3, messageType);
-                statement.setInt(4, senderId);
-                statement.setInt(5, recipientId);
-                statement.executeUpdate();
-                try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) {
-                        throw new SQLException("未取得生成消息的主键");
-                    }
-                    return keys.getLong(1);
+        try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            statement.setString(1, title);
+            statement.setString(2, content);
+            statement.setString(3, messageType);
+            statement.setInt(4, senderId);
+            statement.setInt(5, recipientId);
+            statement.executeUpdate();
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new SQLException("未取得生成消息的主键");
                 }
+                return keys.getLong(1);
             }
-        } finally {
-            db.close();
         }
     }
 
@@ -401,19 +407,20 @@ public class PersonalMessageDao {
 
     /** 取第一个有效的系统管理员账号作为默认发送人，找不到返回 null。 */
     public Integer findSystemSenderId() throws SQLException {
-        String sql = "SELECT id FROM todo_login_user "
-                + "WHERE role_id = 1 AND status = 'active' ORDER BY id LIMIT 1";
-
         Db db = new Db(DB_NAME);
         try {
-            Connection connection = db.getConnection();
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    return resultSet.next() ? Integer.valueOf(resultSet.getInt("id")) : null;
-                }
-            }
+            return findSystemSenderId(db.getConnection());
         } finally {
             db.close();
+        }
+    }
+
+    public static Integer findSystemSenderId(Connection connection) throws SQLException {
+        String sql = "SELECT id FROM todo_login_user "
+                + "WHERE role_id = 1 AND status = 'active' ORDER BY id LIMIT 1";
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            return resultSet.next() ? Integer.valueOf(resultSet.getInt("id")) : null;
         }
     }
 

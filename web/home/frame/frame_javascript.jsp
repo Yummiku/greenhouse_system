@@ -42,4 +42,4 @@
 </script>
 
 <script src="<%= request.getContextPath() %>/assets/app/js/app-api.js"></script>
-<script src="<%= request.getContextPath() %>/home/frame/account-menu.js"></script>
+<script src="<%= request.getContextPath() %>/home/frame/account-menu.js?v=20261210-alarm"></script>

@@ -13,7 +13,7 @@ function fixture(){
     const binding=(id,pk,metric)=>({greenhouse_id:id,device_pk:pk,metric_type:metric,device_type:'sensor',device_name:'绑定设备'+pk,device_code:'DEVICE-'+pk,sampling_allowed:!qa.disabled});
     const bindings=id=>[binding(id,id*10+4+(qa.rebind?1:0),'air_humidity'),binding(id,id*10+2,'air_temperature'),...(qa.multiple?[binding(id,id*10+6,'air_humidity')]:[])];
     const sample=(id,metric)=>({device_pk:id*10+(metric==='air_humidity'?4:2),value:metric==='air_humidity'?73.5:12.3,source:'real',sample_time:'2026-12-03 18:23:57',received_at:'2026-12-03 18:27:31',device_code:'DEVICE-'+id,device_name:'采样设备'});
-    const card=(id,metric)=>({metric_type:metric,label:metric==='air_humidity'?'空气湿度':'空气温度',unit:metric==='air_humidity'?'%':'℃',has_data:true,sample:sample(id,metric),stale:false});
+    const card=(id,metric)=>({metric_type:metric,label:metric==='air_humidity'?'空气湿度':'空气温度',unit:metric==='air_humidity'?'%':'℃',has_data:true,sample:sample(id,metric),stale:qa.sampleAge==='unknown'?undefined:qa.sampleAge==='stale'});
     window.GHApi={get:async(url,p)=>{
         qa.calls.push({url,...p});
         if(p.action==='context')return {data:{greenhouses:[{id:1,name:'接口一号棚',greenhouse_code:'DB-1'},{id:2,name:'接口二号棚',greenhouse_code:'DB-2'}],metrics,devices:[]}};
@@ -65,6 +65,16 @@ const server=http.createServer((req,res)=>{
         assert.equal(await page.locator('.metric-card[data-metric="air_temperature"]').getAttribute('data-alarm-state'),'NO_EFFECTIVE_RULE');
         results.push('采样值与判定分开；无规则不冒充正常，通过');
         await card.click();await page.locator('#detail-chart svg').waitFor();
+        await page.evaluate(()=>{qa.sampleAge='stale';window.twinTick();});
+        await page.waitForFunction(()=>document.querySelector('#sample-meta').textContent.includes('不能据此确认当前环境正常'));
+        assert.equal(await page.locator('#detail-alarm-status').textContent(),'判定正常');
+        assert.match(await page.locator('#sample-meta').textContent(),/采样读取时间.*报警读取时间/);
+        await page.screenshot({path:path.join(output,'00-陈旧采样与报警判定说明-夹具.png'),fullPage:true,animations:'disabled'});
+        await page.evaluate(()=>{qa.sampleAge='unknown';window.twinTick();});
+        await page.waitForFunction(()=>document.querySelector('#sample-meta').textContent.includes('采样时效未确认'));
+        await page.evaluate(()=>{qa.sampleAge='fresh';window.twinTick();});
+        await page.waitForFunction(()=>document.querySelector('#sample-meta').textContent.includes('采样在有效期内'));
+        results.push('采样陈旧与阈值正常并列解释、未知时效不冒充实时、两类读取时间可见，通过');
         await tick('active','ACTIVE_ALARM');await page.waitForFunction(()=>document.querySelector('#detail-alarm-events a')!==null);
         const link=page.locator('#detail-alarm-events a');assert.equal(await link.getAttribute('href'),'/greenhouse_system/maintain/alarm/index.jsp?eventId=101');
         assert.match(await page.locator('#detail-alarm-message').textContent(),/同棚另一设备/);

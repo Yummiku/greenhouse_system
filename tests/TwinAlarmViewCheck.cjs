@@ -53,4 +53,13 @@ check('Loading and read failure are not normal and expose no stale links',()=>{
     assert.equal(view.metric({phase:'loading'},'air_humidity').code,'LOADING');
     const m=view.metric({phase:'error',message:'会话失效'},'air_humidity');assert.equal(m.code,'READ_FAILED');assert.equal(m.events.length,0);
 });
+check('Missing sampling freshness must not imply current or online',()=>{
+    assert.match(view.freshness({has_data:true,sample:{}}).label,/未确认/);
+    assert.match(view.freshness({has_data:true,sample:{},stale:'false'}).label,/未确认/);
+    assert.match(view.freshness(null).label,/暂无/);
+});
+check('Sampling age and threshold normal remain distinct',()=>{
+    assert.match(view.freshness({has_data:true,sample:{},stale:true}).note,/不能据此确认当前环境正常/);
+    assert.match(view.freshness({has_data:true,sample:{},stale:false}).note,/是否越界请看报警判定/);
+});
 console.log('Alarm view contract checks passed: '+checks);

@@ -60,7 +60,13 @@
         const tone = tones.includes("danger") ? "danger" : tones.includes("warning") ? "warning" : tones.length && tones.every(t => t === "normal") ? "normal" : "muted";
         return {code: codes.length === 1 ? codes[0] : "MIXED", label: devices.length ? [...new Set(devices.map(d => d.label))].join("／") : "无当前绑定设备", tone, devices, events: view.events.filter(e => e.metric_type === code), message: scope};
     }
-    const api = {snapshot, metric, describe, eventHref, scope};
+    function freshness(card) {
+        if (!card || !card.has_data || !card.sample) return {label:"暂无当前采样", note:"历史记录可在采样页面查询。"};
+        if (card.stale === true) return {label:"采样已陈旧", note:"仅保留历史读数；即使报警显示“判定正常”，也不能据此确认当前环境正常。"};
+        if (card.stale === false) return {label:"采样在有效期内", note:"仅说明采样时间有效；是否越界请看报警判定，设备是否在线需另行核实。"};
+        return {label:"采样时效未确认", note:"本轮未返回明确的时效标记，不能把读数当成实时状态。"};
+    }
+    const api = {snapshot, metric, describe, eventHref, scope, freshness};
     root.TwinAlarmView = api;
     if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

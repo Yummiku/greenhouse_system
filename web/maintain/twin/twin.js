@@ -8,7 +8,14 @@
     const state = {houses: [], devices: [], metrics: [], selected: null, cards: [],
         metric: null, epoch: 0, detailEpoch: 0, refreshing: false, loaded: false,
         camera: {x: 0, y: 0, scale: 1}, opener: null, lastRead: "", alarms: null};
-    let drag = null, moved = false;
+    let drag = null, moved = false, scene3d = null;
+    state.device = null;
+    function show3d() {
+        if(!scene3d)return false;
+        const tones={};
+        houseMetrics().forEach(m=>alarmMetric(m.code).devices.forEach(d=>tones[String(d.binding.device_pk)]=d.tone));
+        scene3d.show({houses:state.houses,selected:state.selected,devices:state.devices,tones});return true;
+    }
 
     function node(tag, text, cls) {
         const el = document.createElement(tag);
@@ -40,6 +47,10 @@
         return window.TwinAlarmView ? window.TwinAlarmView.metric(state.alarms, code) :
             {code:"READ_FAILED",label:"报警展示组件未加载",tone:"warning",devices:[],events:[],message:"请刷新页面重试"};
     }
+    function sampleFreshness(card) {
+        return window.TwinAlarmView && window.TwinAlarmView.freshness ? window.TwinAlarmView.freshness(card) :
+            {label:"采样时效未确认",note:"时效展示组件未加载，请刷新重试。"};
+    }
     function alarmLinks(root, events) {
         root.replaceChildren();
         events.forEach(e=>{
@@ -64,9 +75,11 @@
     function renderAlarmDetail() {
         if(!state.metric)return;
         const a=alarmMetric(state.metric), badge=$("detail-alarm-status"), devices=$("detail-alarm-devices");
-        badge.textContent=a.label;badge.className="alarm-badge alarm-"+a.tone;badge.dataset.alarmState=a.code;
+        const own=state.device?a.devices.find(d=>String(d.binding.device_pk)===String(state.device.device_pk)):null;
+        const shown=state.device?(own||{label:"本设备判定未核实",tone:"warning",code:"UNAVAILABLE"}):a;
+        badge.textContent=shown.label;badge.className="alarm-badge alarm-"+shown.tone;badge.dataset.alarmState=shown.code;
         $("detail-alarm-message").textContent=a.message||"";devices.replaceChildren();
-        a.devices.forEach(d=>{
+        a.devices.filter(d=>!state.device||String(d.binding.device_pk)===String(state.device.device_pk)).forEach(d=>{
             const row=node("div",undefined,"alarm-device");
             row.append(node("strong",d.binding.device_name||d.binding.device_code||"设备 #"+d.binding.device_pk),node("span",d.label,"alarm-badge alarm-"+d.tone));
             row.append(node("p",(d.binding.device_code||"设备 #"+d.binding.device_pk)+" · "+d.message));
@@ -124,6 +137,7 @@
         svg("path",{d:`M${p[0]} ${p[1]-50}l-18 30h10l-14 15h44l-14 -15h10z`,fill:"#287960",stroke:"#54a98b","stroke-width":1},parent);
     }
     function drawPark() {
+        if(show3d())return;
         const camera=$("scene-camera");camera.replaceChildren();
         const g=svg("g",{transform:"translate(-100 0)"},camera);
         const cols=Math.max(1,Math.ceil(Math.sqrt(state.houses.length))), rows=Math.ceil(state.houses.length/cols);
@@ -150,6 +164,7 @@
         g.setAttribute("transform",`translate(700 510) scale(${scale}) translate(${-bounds.x-bounds.width/2} ${-bounds.y-bounds.height/2})`);
     }
     function drawInterior() {
+        if(show3d())return;
         const g=$("scene-camera");g.replaceChildren();
         poly(g, [[75,30,-10],[535,30,-10],[535,690,-10],[75,690,-10]], "#0a2435", "#3d7088");
         poly(g, [[75,30,0],[535,30,0],[535,690,0],[75,690,0]], "url(#ground)");
@@ -168,8 +183,8 @@
         });
         const p=iso(300,680,0);svg("text",{x:p[0],y:p[1],class:"gh-label"},g,metrics.length?"点击指标入口，查看实际数据":"本棚尚无绑定指标或历史采样");
     }
-    function applyCamera() { const c=state.camera;$("scene-camera").setAttribute("transform",`translate(${c.x} ${c.y}) translate(700 450) scale(${c.scale}) translate(-700 -450)`);$("zoom-level").textContent=Math.round(c.scale*100)+"%"; }
-    function resetCamera() { state.camera={x:0,y:0,scale:1};applyCamera(); }
+    function applyCamera() { if(scene3d)return;const c=state.camera;$("scene-camera").setAttribute("transform",`translate(${c.x} ${c.y}) translate(700 450) scale(${c.scale}) translate(-700 -450)`);$("zoom-level").textContent=Math.round(c.scale*100)+"%"; }
+    function resetCamera() { if(scene3d){scene3d.reset();$("zoom-level").textContent="100%";return;} state.camera={x:0,y:0,scale:1};applyCamera(); }
     function renderDirectory() {
         const list=$("greenhouse-list");list.replaceChildren();
         const search=$("greenhouse-search").value.trim().toLowerCase();
@@ -192,7 +207,7 @@
             const b=node("button",undefined,"metric-card"+(c.has_data?"":" is-empty")+" alarm-"+alarm.tone+(alarm.events.length?" has-alarm-event":""));b.type="button";b.dataset.metric=c.metric_type;b.dataset.alarmState=alarm.code;b.disabled=!state.selected;
             b.append(node("span",(ICONS[m.code]||"◈"),"metric-icon"),node("span",c.label,"metric-label"),node("span","↗","metric-arrow"));
             const reading=node("div",c.has_data?value(c.sample.value):"—","metric-value");reading.append(node("small",c.unit));b.append(reading);
-            b.append(node("div",!state.selected?"选择大棚查看":!c.has_data?"暂无采样 · 点击查看详情":(SOURCE[c.sample.source]||"来源未标注")+" · "+c.sample.sample_time+(c.stale?" · 数据陈旧":""),"metric-status"));
+            b.append(node("div",!state.selected?"选择大棚查看":!c.has_data?"暂无采样 · 点击查看详情":(SOURCE[c.sample.source]||"来源未标注")+" · "+c.sample.sample_time+" · "+sampleFreshness(c).label,"metric-status"));
             b.append(node("span",alarm.label,"alarm-badge alarm-"+alarm.tone));
             if(alarm.events.length)b.append(node("span","关联未关闭报警 "+alarm.events.length,"alarm-badge alarm-danger"));
             root.append(b);
@@ -264,30 +279,47 @@
         if(!state.selected||!state.metric)return;
         renderAlarmDetail();
         const epoch=state.epoch,request=++state.detailEpoch,m=state.metrics.find(m=>m.code===state.metric),days=$("detail-days").value;
-        $("detail-title").textContent=m.label;$("detail-greenhouse").textContent=state.selected.name+" / "+state.selected.greenhouse_code;
+        $("detail-title").textContent=state.device?(state.device.device_name||state.device.device_code):m.label;$("detail-greenhouse").textContent=state.selected.name+" / "+state.selected.greenhouse_code;
         $("detail-message").textContent="正在读取该指标及时间范围……";$("detail-value").textContent="—";$("detail-unit").textContent=m.unit;$("detail-source").textContent="读取中";
         meta([]);$("detail-chart").replaceChildren(node("p","正在读取趋势……"));$("detail-stats").replaceChildren();$("trend-caption").textContent="";
         try {
-            const data=await api({action:"dashboard",greenhouse_id:state.selected.id,metric_type:m.code,days});
+            const data=await api({action:"dashboard",greenhouse_id:state.selected.id,metric_type:m.code,days,...(state.device?{device_pk:state.device.device_pk}:{})});
             if(epoch!==state.epoch||request!==state.detailEpoch)return;
+            if(state.device&&String(data.device_pk)!==String(state.device.device_pk))throw new Error("设备详情接口未确认该设备，请核对后端是否已更新");
             const card=data.latest;
             const matched=card&&card.has_data&&state.selected.status==='enabled'&&state.devices.some(d=>String(d.greenhouse_id)===String(state.selected.id)&&String(d.device_pk)===String(card.sample.device_pk)&&d.metric_type===m.code&&d.device_type!=='control');
-            const s=matched?card.sample:null;
+            const s=matched&&(!state.device||String(card.sample.device_pk)===String(state.device.device_pk))?card.sample:null;
             $("detail-value").textContent=s?value(s.value):"—";$("detail-source").textContent=s?(SOURCE[s.source]||"来源未标注"):"暂无采样";
-            meta([["采样时间",s?s.sample_time:"暂无记录"],["接收入库",s?s.received_at:"—"],["设备编号",s?s.device_code:"未确认"],["设备名称",s?s.device_name:"未确认"],["数据时效",s?(card.stale?"后端判定数据陈旧，不等于设备离线":"沿用后端时效判定"):"暂无数据"]]);
+            const freshness=sampleFreshness(s?card:null);
+            meta([["采样时间",s?s.sample_time:"暂无记录"],["接收入库",s?s.received_at:"—"],["设备编号",state.device?state.device.device_code:s?s.device_code:"未确认"],["设备名称",state.device?state.device.device_name:s?s.device_name:"未确认"],["安装位置",state.device?"棚内示意位置，尚无实测安装坐标":"按指标汇总"],["采样时效",freshness.label],["时效说明",freshness.note],["采样读取时间",state.lastRead||"未取得成功读取时间"],["报警读取时间",state.alarms&&state.alarms.phase==="ready"?state.alarms.readAt:"本轮报警未核实"]]);
             plot(data);$("detail-unit").textContent=data.unit||m.unit;$("trend-caption").textContent="按采样时间绘制最近"+days+"天内至多120个最新采样点；统计覆盖所选范围全部记录。";
             [["平均值",data.avg_value],["最小值",data.min_value],["最大值",data.max_value]].forEach(([title,v])=>{const b=node("div");b.append(node("small",title),node("strong",data.empty?"—":value(v)+" "+(data.unit||m.unit)));$("detail-stats").append(b);});
             $("detail-message").textContent=(data.empty?"所选范围暂无记录。":"所选范围共 "+data.total+" 条采样。")+" 最新值可能在统计范围之外，以采样时间为准。";
         } catch(e) {if(epoch!==state.epoch||request!==state.detailEpoch)return;$("detail-message").textContent="读取失败："+e.message;$("detail-source").textContent="读取失败";$("detail-chart").replaceChildren(node("p","趋势读取失败，请稍后重试"));}
     }
+    function openDevice(pk) {
+        const d=state.devices.find(d=>state.selected&&String(d.greenhouse_id)===String(state.selected.id)&&String(d.device_pk)===String(pk));
+        if(!d)return;
+        state.device=d;state.metric=d.device_type!=="control"&&houseMetrics().some(m=>m.code===d.metric_type)?d.metric_type:null;
+        state.opener=document.activeElement;$("metric-drawer").hidden=false;$("drawer-scrim").hidden=false;
+        document.querySelector(".twin-workspace").inert=true;$("close-detail").focus();
+        if(state.metric){loadDetail();return;}
+        $("detail-title").textContent=d.device_name||d.device_code;$("detail-greenhouse").textContent=state.selected.name;
+        $("detail-value").textContent="—";$("detail-unit").textContent="";$("detail-source").textContent="设备档案";
+        $("detail-message").textContent="当前绑定设备；控制设备仅展示档案，尚未接入执行回执。";
+        meta([["设备编号",d.device_code],["设备名称",d.device_name],["设备类型",d.device_type],["控制用途",d.control_purpose||"未登记"],["安装位置","棚内示意布局，尚无实测坐标"]]);
+        $("detail-chart").replaceChildren(node("p","本设备无环境采样指标"));$("detail-stats").replaceChildren();$("trend-caption").textContent="";
+        $("detail-alarm-status").textContent="未提供环境判定";$("detail-alarm-status").className="alarm-badge alarm-muted";$("detail-alarm-message").textContent="不根据档案推断设备在线或执行状态。";
+        ["detail-alarm-events","detail-alarm-devices"].forEach(id=>$(id).replaceChildren());
+    }
     function openDetail(code,opener) {
         if(!state.selected||!houseMetrics().some(m=>m.code===code))return;
-        state.metric=code;state.opener=opener||document.activeElement;$("metric-drawer").hidden=false;$("drawer-scrim").hidden=false;
+        state.device=null;state.metric=code;state.opener=opener||document.activeElement;$("metric-drawer").hidden=false;$("drawer-scrim").hidden=false;
         // The directory/scene are inert while the modal is open; keyboard stays in the drawer.
         document.querySelector(".twin-workspace").inert=true;$("close-detail").focus();loadDetail();
     }
     function closeDetail() {
-        if($("metric-drawer").hidden)return;state.detailEpoch++;state.metric=null;$("metric-drawer").hidden=true;$("drawer-scrim").hidden=true;
+        if($("metric-drawer").hidden)return;state.detailEpoch++;state.metric=null;state.device=null;$("metric-drawer").hidden=true;$("drawer-scrim").hidden=true;
         document.querySelector(".twin-workspace").inert=false;if(state.opener&&state.opener.isConnected)state.opener.focus();state.opener=null;
     }
     async function loadContext() {
@@ -306,8 +338,19 @@
             notice("大棚档案读取失败："+e.message+(state.loaded?"。当前保留上次读取的档案及数据，请重试。":"。请重新读取或检查登录、部署与数据库。"),true);
         }
     }
-    function zoom(step) {state.camera.scale=Math.min(2.4,Math.max(.3,state.camera.scale+step));applyCamera();}
+    function zoom(step) {if(scene3d){$("zoom-level").textContent=Math.round(scene3d.zoom(step)*100)+"%";return;}state.camera.scale=Math.min(2.4,Math.max(.3,state.camera.scale+step));applyCamera();}
     function setup() {
+        try {
+            if(!window.Twin3D)throw Error("3D组件未加载");
+            scene3d=window.Twin3D.create($("scene-viewport"),selectHouse,openDevice);
+            $("twin-scene").hidden=true;$("scene-viewport").classList.add("is-3d");
+            document.querySelector(".scene-tag").textContent="WebGL 3D";
+            $("scene-guide").textContent="拖动旋转 · Shift拖动平移 · 滚轮缩放";
+        } catch(e) {
+            document.querySelector(".scene-tag").textContent="3D不可用 · 二维备用";
+            const warning=node("p","3D初始化失败："+e.message+"。请启用浏览器图形加速/虚拟机3D加速后刷新。当前为二维备用图。","three-error");
+            $("scene-viewport").append(warning);
+        }
         const base=typeof window.GH_CONTEXT_PATH==="string"?window.GH_CONTEXT_PATH:"";
         [["system-home","/home/main/index.jsp"],["exit-twin","/home/main/index.jsp"],["environment-link","/maintain/environment/environment.jsp"],["alarm-link","/maintain/alarm/index.jsp"]].forEach(([id,path])=>$(id).href=base+path);
         $("park-home").addEventListener("click",goPark);$("greenhouse-search").addEventListener("input",renderDirectory);
@@ -328,12 +371,12 @@
             if(e.key==="Escape"&&state.selected)goPark();
         });
         const viewport=$("scene-viewport");
-        viewport.addEventListener("pointerdown",e=>{if(e.button!==0)return;moved=false;drag={x:e.clientX,y:e.clientY,cx:state.camera.x,cy:state.camera.y};});
+        viewport.addEventListener("pointerdown",e=>{if(scene3d||e.button!==0)return;moved=false;drag={x:e.clientX,y:e.clientY,cx:state.camera.x,cy:state.camera.y};});
         viewport.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>5){moved=true;viewport.classList.add("dragging");if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId);}if(moved){const rect=$("twin-scene").getBoundingClientRect();const factor=1400/rect.width;state.camera.x=drag.cx+dx*factor;state.camera.y=drag.cy+dy*factor;applyCamera();}});
         function endDrag(){drag=null;viewport.classList.remove("dragging");}
         viewport.addEventListener("pointerup",endDrag);viewport.addEventListener("pointercancel",endDrag);viewport.addEventListener("lostpointercapture",endDrag);
-        viewport.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY<0?.08:-.08);},{passive:false});
-        viewport.addEventListener("keydown",e=>{if(e.target!==viewport)return;const delta={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];if(delta){e.preventDefault();state.camera.x+=delta[0];state.camera.y+=delta[1];applyCamera();}else if(e.key==="+"||e.key==="="){e.preventDefault();zoom(.15);}else if(e.key==="-"){e.preventDefault();zoom(-.15);}});
+        viewport.addEventListener("wheel",e=>{if(scene3d)return;e.preventDefault();zoom(e.deltaY<0?.08:-.08);},{passive:false});
+        viewport.addEventListener("keydown",e=>{if(scene3d||e.target!==viewport)return;const delta={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];if(delta){e.preventDefault();state.camera.x+=delta[0];state.camera.y+=delta[1];applyCamera();}else if(e.key==="+"||e.key==="="){e.preventDefault();zoom(.15);}else if(e.key==="-"){e.preventDefault();zoom(-.15);}});
         loadContext();
         window.setInterval(()=>{if(!document.hidden&&state.selected){loadLatest().then(()=>{if(state.metric)loadDetail();});}},30000);
     }

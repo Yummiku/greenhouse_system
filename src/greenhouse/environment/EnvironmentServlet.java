@@ -238,13 +238,15 @@ public class EnvironmentServlet extends HttpServlet {
                 .from(Timestamp.valueOf(start))
                 .to(Timestamp.valueOf(end));
 
+        Integer selectedDevice = optionalInt(q, "device_pk");
+        if (selectedDevice != null) filter.devicePk(selectedDevice);
         JSONArray summary = dao.summary(c, filter);
         JSONObject row = summary.length() == 0 ? null : summary.getJSONObject(0);
         JSONArray trend = dao.trend(c, filter, 120);
 
         JSONObject latest = null;
         Timestamp now = new Timestamp(System.currentTimeMillis());
-        JSONArray cards = dao.latest(c, greenhouseId, null);
+        JSONArray cards = dao.latest(c, greenhouseId, selectedDevice);
         for (int i = 0; i < cards.length(); i++) {
             JSONObject card = cards.getJSONObject(i);
             if (!metric.code().equals(card.optString("metric_type", ""))) continue;
@@ -264,6 +266,7 @@ public class EnvironmentServlet extends HttpServlet {
 
         JSONObject data = new JSONObject()
                 .put("greenhouse_id", greenhouseId)
+                .put("device_pk", selectedDevice == null ? JSONObject.NULL : selectedDevice)
                 .put("greenhouse_code", greenhouse.optString("greenhouse_code", ""))
                 .put("greenhouse_name", greenhouse.optString("name", ""))
                 .put("greenhouse_status", greenhouse.optString("status", ""))

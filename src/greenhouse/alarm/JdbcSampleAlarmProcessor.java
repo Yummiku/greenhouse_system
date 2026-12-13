@@ -127,6 +127,9 @@ public final class JdbcSampleAlarmProcessor implements SampleAlarmProcessor {
                                         sampleId,sample.devicePk(),sample.source().code(),direction,sample.value(),sample.sampleTime(),number(effective,"id"),effective.get("lower_limit"),effective.get("upper_limit"),now(clock),now(clock));
                                 s.executeUpdate();try(var ids=s.getGeneratedKeys()){ids.next();event=ids.getLong(1);}
                             }
+                            BigDecimal breachedLimit = direction.equals("low") ? limits.lower() : limits.upper();
+                            AlarmNotification.record(c, event, greenhouse, sample,
+                                    text(device, "device_id"), classification, breachedLimit);
                             outcome=Outcome.CREATED;
                         }else {
                             update(c,"""
