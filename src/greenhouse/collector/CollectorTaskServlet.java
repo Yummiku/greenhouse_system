@@ -324,13 +324,39 @@ public class CollectorTaskServlet extends HttpServlet {
 
     private JSONObject runNow(String role) throws Exception {
         if (!"1".equals(role)) throw new IllegalArgumentException("只有管理员可以立即执行");
-        ProcessBuilder pb = new ProcessBuilder("schtasks", "/Run", "/TN", "GreenhousePullRealData");
-        pb.redirectErrorStream(true);
-        Process proc = pb.start();
-        String output = new String(proc.getInputStream().readAllBytes(),
+        // 任务名要和 install-task.ps1 注册的一致；允许用配置覆盖，避免再次写死旧名
+        String taskName = "XM06-Testfood-Collector";
+        try {
+            java.util.Properties p = new java.util.Properties();
+            String path = getServletContext().getRealPath("/WEB-INF/greenhouse.local.properties");
+            if (path != null) {
+                try (java.io.Reader r = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of(path),
+                        java.nio.charset.StandardCharsets.UTF_8)) {
+                    p.load(r);
+                }
+                String configured = p.getProperty("greenhouse.collector.taskName", "").trim();
+                if (!configured.isEmpty()) {
+                    taskName = configured;
+                }
+            }
+        } catch (Exception ignored) {
+            // 读不到配置就用默认名
+        }
+        Process query = new ProcessBuilder("schtasks", "/Query", "/TN", taskName)
+                .redirectErrorStream(true).start();
+        String queryOutput = new String(query.getInputStream().readAllBytes(),
                 java.nio.charset.Charset.defaultCharset()).trim();
-        boolean ok = proc.waitFor() == 0;
-        return new JSONObject().put("triggered", ok).put("message", output);
+        if (query.waitFor() != 0) {
+            return new JSONObject().put("triggered", false).put("task_name", taskName)
+                    .put("message", "计划任务不存在或无权访问：" + queryOutput);
+        }
+        Process run = new ProcessBuilder("schtasks", "/Run", "/TN", taskName)
+                .redirectErrorStream(true).start();
+        String output = new String(run.getInputStream().readAllBytes(),
+                java.nio.charset.Charset.defaultCharset()).trim();
+        boolean ok = run.waitFor() == 0;
+        return new JSONObject().put("triggered", ok).put("task_name", taskName)
+                .put("message", ok ? "已触发 " + taskName + "：" + output : "触发失败：" + output);
     }
 
     // ---------------------------------------------------------------- 工具
@@ -342,7 +368,11 @@ public class CollectorTaskServlet extends HttpServlet {
     }
 
     private long operatorId(Map<?, ?> user) {
-        Object v = user.get("userId");
+        // 登录会话里账号主键的键名是 id；以前读 userId，取不到就写成了 0
+        Object v = user.get("id");
+        if (v == null) {
+            v = user.get("userId");
+        }
         if (v instanceof Number n) return n.longValue();
         try {
             return Long.parseLong(String.valueOf(v));

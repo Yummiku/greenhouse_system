@@ -43,10 +43,14 @@ public final class ExternalSamplePuller {
         String configPath = null;
         boolean dryRun = false;
         int repeat = 1;
+        int lookbackDays = 0;
+        int maxPagesOverride = 0;
         for (int i=0;i<args.length;i++) {
             if ("--config".equals(args[i]) && i+1<args.length) configPath=args[++i];
             else if ("--dry-run".equals(args[i])) dryRun=true;
             else if ("--repeat".equals(args[i]) && i+1<args.length) repeat=Integer.parseInt(args[++i]);
+            else if ("--lookback-days".equals(args[i]) && i+1<args.length) lookbackDays=Integer.parseInt(args[++i]);
+            else if ("--max-pages".equals(args[i]) && i+1<args.length) maxPagesOverride=Integer.parseInt(args[++i]);
             else throw new IllegalArgumentException("Unknown or incomplete argument: " + args[i]);
         }
         if(configPath==null || repeat<1 || repeat>100000) throw new IllegalArgumentException("Use --config <file> [--repeat 1..100000] [--dry-run]");
@@ -55,6 +59,22 @@ public final class ExternalSamplePuller {
         Path base=file.getParent();
         String platform=required(config,"platform"), deviceCode=required(config,"device_code"), metric=required(config,"metric_type");
         if(!"real".equals(config.optString("source","real"))) throw new IllegalArgumentException("External fetch requires source=real");
+        // 补采用：命令行可以把回看天数和分页上限撑大，不用改配置文件
+        if (lookbackDays > 0) {
+            if (lookbackDays < 1 || lookbackDays > 366) throw new IllegalArgumentException("--lookback-days must be 1..366");
+            config.put("lookback_days", lookbackDays);
+        }
+        if (maxPagesOverride > 0) {
+            if (maxPagesOverride < 1 || maxPagesOverride > 1000) throw new IllegalArgumentException("--max-pages must be 1..1000");
+            JSONObject pg = config.optJSONObject("pagination");
+            if (pg == null) {
+                pg = new JSONObject();
+                JSONObject params = config.optJSONObject("form_params");
+                pg.put("size", Math.min(200, Math.max(1, repeat)));
+                config.put("pagination", pg);
+            }
+            pg.put("max_pages", maxPagesOverride);
+        }
         int batchSize=config.optInt("batch_size",200);
         if(batchSize<1 || batchSize>200) throw new IllegalArgumentException("batch_size must be 1..200");
         String mode=config.optString("authentication_mode","manual_cookie");

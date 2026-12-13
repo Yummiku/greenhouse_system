@@ -225,13 +225,21 @@ public class WeatherServlet extends HttpServlet {
         Timestamp now = new Timestamp(System.currentTimeMillis());
         Timestamp observed = Timestamp.valueOf(
                 LocalDateTime.now().withSecond(0).withNano(0));
+        // 同一分钟里先成功、后失败时，失败不能把成功观测覆盖掉：
+        // 失败只写日志；观测行只在没有成功记录时才写一条失败占位。
+        boolean failed = "failed".equals(status);
         try (PreparedStatement s = c.prepareStatement(
-                "INSERT INTO weather_observation (region_id, observed_at, temperature, humidity, weather_text, "
-                        + "wind, source, fetch_status, error_message, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?) "
-                        + "ON DUPLICATE KEY UPDATE temperature=VALUES(temperature), humidity=VALUES(humidity), "
-                        + "weather_text=VALUES(weather_text), wind=VALUES(wind), source=VALUES(source), "
-                        + "fetch_status=VALUES(fetch_status), error_message=VALUES(error_message), "
-                        + "fetched_at=VALUES(fetched_at)")) {
+                failed
+                        ? "INSERT IGNORE INTO weather_observation (region_id, observed_at, temperature, humidity, "
+                                + "weather_text, wind, source, fetch_status, error_message, fetched_at) "
+                                + "VALUES (?,?,?,?,?,?,?,?,?,?)"
+                        : "INSERT INTO weather_observation (region_id, observed_at, temperature, humidity, "
+                                + "weather_text, wind, source, fetch_status, error_message, fetched_at) "
+                                + "VALUES (?,?,?,?,?,?,?,?,?,?) "
+                                + "ON DUPLICATE KEY UPDATE temperature=VALUES(temperature), "
+                                + "humidity=VALUES(humidity), weather_text=VALUES(weather_text), "
+                                + "wind=VALUES(wind), source=VALUES(source), fetch_status=VALUES(fetch_status), "
+                                + "error_message=VALUES(error_message), fetched_at=VALUES(fetched_at)")) {
             s.setLong(1, regionId);
             s.setTimestamp(2, observed);
             s.setBigDecimal(3, temperature);
@@ -242,6 +250,15 @@ public class WeatherServlet extends HttpServlet {
             s.setString(8, status);
             s.setString(9, error);
             s.setTimestamp(10, now);
+            s.executeUpdate();
+        }
+
+        try (PreparedStatement s = c.prepareStatement(
+                "INSERT INTO weather_fetch_log (region_id, observed_at, status, error_message) VALUES (?,?,?,?)")) {
+            s.setLong(1, regionId);
+            s.setTimestamp(2, observed);
+            s.setString(3, status);
+            s.setString(4, error);
             s.executeUpdate();
         }
 
@@ -289,6 +306,28 @@ public class WeatherServlet extends HttpServlet {
             return v.isEmpty() ? null : v;
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    /** 最近一次取数失败（按地区），页面用来显示“上次失败时间 + 原因”。 */
+    private JSONObject lastFailure(Connection c, long regionId) throws SQLException, JSONException {
+        String sql = "SELECT region_id, observed_at, error_message, created_at FROM weather_fetch_log "
+                + "WHERE status='failed'" + (regionId > 0 ? " AND region_id=?" : "")
+                + " ORDER BY created_at DESC LIMIT 1";
+        try (PreparedStatement s = c.prepareStatement(sql)) {
+            if (regionId > 0) {
+                s.setLong(1, regionId);
+            }
+            try (ResultSet r = s.executeQuery()) {
+                if (!r.next()) {
+                    return null;
+                }
+                return new JSONObject()
+                        .put("region_id", r.getLong("region_id"))
+                        .put("observed_at", str(r.getTimestamp("observed_at")))
+                        .put("error_message", r.getString("error_message"))
+                        .put("created_at", str(r.getTimestamp("created_at")));
+            }
         }
     }
 
@@ -499,7 +538,8 @@ public class WeatherServlet extends HttpServlet {
                 }
             }
         }
-        return new JSONObject().put("total", total).put("page", page).put("size", size).put("rows", rows);
+        return new JSONObject().put("total", total).put("page", page).put("size", size).put("rows", rows)
+                .put("last_failure", lastFailure(c, regionId));
     }
 
     private JSONObject detail(Connection c, HttpServletRequest q) throws SQLException, JSONException {
@@ -669,7 +709,11 @@ public class WeatherServlet extends HttpServlet {
     }
 
     private long operatorId(Map<?, ?> user) {
-        Object v = user.get("userId");
+        // 登录会话里账号主键的键名是 id；以前读 userId，取不到就写成了 0
+        Object v = user.get("id");
+        if (v == null) {
+            v = user.get("userId");
+        }
         if (v instanceof Number n) return n.longValue();
         try {
             return Long.parseLong(String.valueOf(v));

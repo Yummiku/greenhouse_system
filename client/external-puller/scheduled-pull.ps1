@@ -19,9 +19,7 @@ function Save-Status($state,$code,$accepted,$duplicated,$rejected) {
     Move-Item -LiteralPath $temporary -Destination $statusFile -Force
 }
 
-# ---------------------------------------------------------------- 第15周：数据库任务与水位
-# 任务启停、运行记录、补采水位都放在数据库里（collector_task / collector_run / collector_watermark）。
-# 没有 mysql 客户端时整体降级为“照旧全量运行”，不影响采集本身。
+# ---------------------------------------------------------------- 数据库连接
 $mysqlExe = $null
 foreach ($candidate in @('mysql.exe', 'C:\Program Files\MySQL\MySQL Server 26.10\bin\mysql.exe')) {
     try { $found = (Get-Command $candidate -ErrorAction Stop).Source; if ($found) { $mysqlExe = $found; break } } catch { }
@@ -49,42 +47,115 @@ function Sql-Safe($text) {
     if ($t.Length -gt 200) { $t = $t.Substring(0, 200) }
     return $t
 }
-# 每个指标的任务配置（id / 是否启用）
-$metricInfo = @{}
-foreach ($m in @('temperature','humidity','light')) {
-    $metricInfo[$m] = @{ taskId = $null; enabled = $true; metricType = @{
-        temperature = 'air_temperature'; humidity = 'air_humidity'; light = 'illuminance' }[$m] }
-}
+
+# ---------------------------------------------------------------- 读任务配置
+# 任务表是唯一依据：指标、大棚、设备、来源都从库里取，不再写死 1 号棚和设备主键。
+$metricTypes = [ordered]@{ temperature = 'air_temperature'; humidity = 'air_humidity'; light = 'illuminance' }
+$tasks = @()
+$dbState = 'ok'          # ok / no-mysql / no-task
 if ($mysqlExe) {
-    foreach ($m in @('temperature','humidity','light')) {
-        $type = $metricInfo[$m].metricType
-        $row = Db-Query "SELECT CONCAT(id,'|',enabled) FROM $dbName.collector_task WHERE platform='testfood-guzhen' AND greenhouse_id=1 AND metric_type='$type' LIMIT 1;"
-        if ($row) {
-            $parts = $row -split '\|'
-            $metricInfo[$m].taskId = [long]$parts[0]
-            $metricInfo[$m].enabled = ($parts[1].Trim() -eq '1')
+    $rows = Db-Query "SELECT id, metric_type, greenhouse_id, device_pk, source, interval_minutes, enabled FROM $dbName.collector_task WHERE platform='testfood-guzhen' ORDER BY id;"
+    if (-not $rows) {
+        $dbState = 'no-task'
+    } else {
+        foreach ($line in ($rows -split '\r?\n')) {
+            $parts = $line.Trim() -split '\t'
+            if ($parts.Count -lt 7) { continue }
+            $type = $parts[1].Trim()
+            $key = $null
+            foreach ($k in $metricTypes.Keys) { if ($metricTypes[$k] -eq $type) { $key = $k } }
+            if (-not $key) { continue }
+            $tasks += [pscustomobject]@{
+                id          = [long]$parts[0]
+                key         = $key
+                metricType  = $type
+                greenhouse  = [long]$parts[2]
+                devicePk    = [int]$parts[3]
+                source      = $parts[4].Trim()
+                interval    = [int]$parts[5]
+                enabled     = ($parts[6].Trim() -eq '1')
+                configOk    = $true
+                configNote  = ''
+            }
         }
+        if ($tasks.Count -eq 0) { $dbState = 'no-task' }
     }
-    $enabledNames = @($metricInfo.Keys | Where-Object { $metricInfo[$_].enabled })
-    if ($enabledNames.Count -eq 0) {
+}
+
+if ($dbState -eq 'no-task') {
+    if (Test-Path -LiteralPath $enabledFile) { Remove-Item -LiteralPath $enabledFile -Force }
+    Save-Status 'NO_TASK' 0 0 0 0
+    [IO.File]::AppendAllText($logFile,('FINISH '+(Get-Date).ToString('o')+" status=NO_TASK; collector_task 里没有可执行任务。`r`n"),$utf8)
+    Write-Output 'FINISH status=NO_TASK; no collector task configured.'
+    $lock.Dispose()
+    exit 0
+}
+
+if ($dbState -eq 'no-mysql') {
+    # 没有 mysql 客户端：退化为原版行为，全量跑三项
+    if (Test-Path -LiteralPath $enabledFile) { Remove-Item -LiteralPath $enabledFile -Force }
+} else {
+    $anyEnabled = @($tasks | Where-Object { $_.enabled })
+    if ($anyEnabled.Count -eq 0) {
+        if (Test-Path -LiteralPath $enabledFile) { Remove-Item -LiteralPath $enabledFile -Force }
         Save-Status 'DISABLED' 0 0 0 0
         Write-Output 'FINISH status=DISABLED; all collector tasks are turned off.'
         $lock.Dispose()
         exit 0
     }
-    # 交给 run-once.cmd 按行跳过停用的指标
-    [IO.File]::WriteAllText($enabledFile, (($enabledNames | Sort-Object) -join "`r`n"), $utf8)
-} else {
-    if (Test-Path -LiteralPath $enabledFile) { Remove-Item -LiteralPath $enabledFile -Force }
+    # 任务和本地配置要对得上：目标大棚、设备、指标、来源任一项不一致就跳过并写原因
+    foreach ($t in $anyEnabled) {
+        $cfgPath = Join-Path $tools ('external-fetch-' + $t.key + '.local.json')
+        if (-not (Test-Path -LiteralPath $cfgPath)) {
+            $t.configOk = $false
+            $t.configNote = '缺少配置文件 ' + (Split-Path $cfgPath -Leaf)
+            continue
+        }
+        try {
+            $cfg = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $diff = @()
+            if ([long]$cfg.greenhouse_id -ne $t.greenhouse) { $diff += ("大棚 " + $cfg.greenhouse_id + "≠" + $t.greenhouse) }
+            if ([int]$cfg.device_pk -ne $t.devicePk) { $diff += ("设备 " + $cfg.device_pk + "≠" + $t.devicePk) }
+            if ([string]$cfg.metric_type -ne $t.metricType) { $diff += ("指标 " + $cfg.metric_type + "≠" + $t.metricType) }
+            if ([string]$cfg.source -ne $t.source) { $diff += ("来源 " + $cfg.source + "≠" + $t.source) }
+            if ($diff.Count -gt 0) {
+                $t.configOk = $false
+                $t.configNote = '任务与配置不一致：' + ($diff -join '，')
+            }
+        } catch {
+            $t.configOk = $false
+            $t.configNote = '配置文件无法解析'
+        }
+    }
+    # 启用清单按行写，WriteAllLines 会补上末尾换行，findstr /X 才能匹配到最后一项
+    $runnable = @($anyEnabled | Where-Object { $_.configOk } | ForEach-Object { $_.key } | Sort-Object)
+    if ($runnable.Count -eq 0) {
+        if (Test-Path -LiteralPath $enabledFile) { Remove-Item -LiteralPath $enabledFile -Force }
+    } else {
+        [IO.File]::WriteAllLines($enabledFile, $runnable, $utf8)
+    }
 }
 
-# 补采：距上次水位超过 30 分钟就整段拉（run-once.cmd full），否则按常规最近若干条
+# ---------------------------------------------------------------- 补采判断
 $mode = ''
-if ($mysqlExe) {
-    $watermark = Db-Query "SELECT IFNULL(DATE_FORMAT(MAX(last_run_at), '%Y-%m-%d %H:%i:%s'),'') FROM $dbName.collector_watermark;"
-    if ($watermark) {
-        $gap = (New-TimeSpan -Start ([datetime]::ParseExact($watermark,'yyyy-MM-dd HH:mm:ss',$null)) -End (Get-Date)).TotalMinutes
-        if ($gap -gt 30) { $mode = 'full' }
+if ($mysqlExe -and $tasks.Count -gt 0) {
+    $oldest = $null
+    foreach ($t in ($tasks | Where-Object { $_.enabled -and $_.configOk })) {
+        $wm = Db-Query "SELECT IFNULL(DATE_FORMAT(last_run_at,'%Y-%m-%d %H:%i:%s'),'') FROM $dbName.collector_watermark WHERE platform='testfood-guzhen' AND device_pk=$($t.devicePk) AND metric_type='$($t.metricType)';"
+        if ($wm) {
+            $dt = [datetime]::ParseExact($wm,'yyyy-MM-dd HH:mm:ss',$null)
+            if ($null -eq $oldest -or $dt -lt $oldest) { $oldest = $dt }
+        }
+    }
+    if ($oldest) {
+        $gap = (New-TimeSpan -Start $oldest -End (Get-Date)).TotalMinutes
+        if ($gap -gt 30) {
+            # 缺口超过 30 分钟就整段补：回看天数按缺口算，分页上限放到 60 页（约 12000 条）
+            $mode = 'full'
+            $gapDays = [int][math]::Ceiling($gap / 1440) + 1
+            if ($gapDays -gt 30) { $gapDays = 30 }
+            $maxPages = 60
+        }
     }
 }
 
@@ -99,9 +170,10 @@ try {
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = $env:ComSpec
     $batch = Join-Path $tools 'run-once.cmd'
-    $arguments = '/d /s /c ""'+$batch
-    if ($mode) { $arguments += ' '+$mode }
-    $arguments += '""'
+    # cmd 的调用形式是 ""<批处理>" 参数"；带参数时内层引号位置不能省，否则整串会被当成命令名
+    $arguments = '/d /s /c ""' + $batch + '"'
+    if ($mode) { $arguments += ' ' + $mode + ' ' + $gapDays + ' ' + $maxPages }
+    $arguments += '"'
     $start.Arguments = $arguments
     $start.WorkingDirectory = $root
     $start.UseShellExecute = $false; $start.CreateNoWindow = $true
@@ -118,62 +190,102 @@ try {
         $text = $stdout.Result + $stderr.Result
     } finally { $process.Dispose() }
     [IO.File]::AppendAllText($logFile,$text,$utf8)
-    $accepted = 0L; $duplicated = 0L; $rejected = 0L; $summaries = 0; $noData = 0
-    $perMetric = @()
+
+    # 按 RUN_BEGIN / RUN_END / RUN_FAIL / RUN_SKIP 分段，把每条 RESULT 归到对应指标
+    $resultByKey = @{}
+    $runState = @{}
+    $current = $null
     foreach ($line in ($text -split '\r?\n')) {
+        if ($line -match '^RUN_BEGIN metric=(\w+)') { $current = $Matches[1]; $runState[$current] = 'running'; continue }
+        if ($line -match '^RUN_END metric=(\w+)') { $current = $Matches[1]; $runState[$current] = 'done'; continue }
+        if ($line -match '^RUN_SKIP metric=(\w+)') { $runState[$Matches[1]] = 'skipped'; $current = $null; continue }
+        if ($line -match '^RUN_FAIL metric=(\w+) code=(\d+)') {
+            $runState[$Matches[1]] = 'failed:' + $Matches[2]
+            $current = $null
+            continue
+        }
         if ($line -match '^RESULT accepted=(\d+) duplicated=(\d+) rejected=(\d+) status=(\w+)') {
-            $accepted += [long]$Matches[1]; $duplicated += [long]$Matches[2]; $rejected += [long]$Matches[3]
-            $perMetric += [pscustomobject]@{ accepted=[long]$Matches[1]; duplicated=[long]$Matches[2]; rejected=[long]$Matches[3]; status=$Matches[4] }
-            $summaries++; if ($Matches[4] -eq 'NO_DATA') { $noData++ }
+            if (-not $current) { continue }
+            if (-not $resultByKey.ContainsKey($current)) {
+                $resultByKey[$current] = [pscustomobject]@{
+                    accepted = [long]$Matches[1]; duplicated = [long]$Matches[2]
+                    rejected = [long]$Matches[3]; status = $Matches[4]
+                }
+            }
+            continue
         }
     }
-    if ($text -match 'AUTH_REQUIRED') {
-        $state = 'AUTH_REQUIRED'; $result = 1
-        [IO.File]::WriteAllText($marker,'Normal login and CAPTCHA renewal required. '+$attempt,$utf8)
-    } elseif ($nativeCode -eq 0 -and $summaries -ge 1 -and $rejected -eq 0) {
-        if ($noData -gt 0) { $state = 'NO_DATA' } else { $state = 'OK'; $lastSuccess = (Get-Date).ToString('o') }
-        $result = 0
-        if ($state -eq 'OK' -and (Test-Path -LiteralPath $marker)) { Remove-Item -LiteralPath $marker }
-    } else { $state = 'FAILED'; $result = 1 }
 
-    # 第15周：把本次结果写进 collector_run，并推进水位
-    if ($mysqlExe) {
+    $authRequired = ($text -match 'AUTH_REQUIRED') -or ($runState.Values -contains 'failed:3')
+    $totA = 0L; $totD = 0L; $totR = 0L
+    foreach ($v in $resultByKey.Values) { $totA += $v.accepted; $totD += $v.duplicated; $totR += $v.rejected }
+
+    # 每个任务一条运行记录：停用、配置不符、失败、无回执、成功都写清楚
+    if ($mysqlExe -and $tasks.Count -gt 0) {
         $finished = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
         $startedDb = ([datetime]$attempt).ToString('yyyy-MM-dd HH:mm:ss')
-        $order = @('temperature','humidity','light')
-        for ($i = 0; $i -lt $order.Count; $i++) {
-            $m = $order[$i]
-            $info = $metricInfo[$m]
-            if (-not $info.taskId) { continue }
-            if (-not $info.enabled) {
-                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($info.taskId), '$startedDb', '$finished', 'skipped', 0, 0, 0, '任务已停用，采集脚本跳过');"
+        foreach ($t in $tasks) {
+            if (-not $t.enabled) {
+                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($t.id), '$startedDb', '$finished', 'skipped', 0, 0, 0, '任务已停用，采集脚本跳过');"
                 continue
             }
-            $row = if ($i -lt $perMetric.Count) { $perMetric[$i] } else { $null }
-            if ($state -eq 'AUTH_REQUIRED') {
-                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($info.taskId), '$startedDb', '$finished', 'session_expired', 0, 0, 0, '平台会话失效，需要人工续期');"
-            } elseif ($null -eq $row) {
-                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($info.taskId), '$startedDb', '$finished', 'failed', 0, 0, 0, '未拿到该指标的结果行');"
-            } else {
-                $st = if ($row.status -eq 'NO_DATA') { 'success' } else { 'success' }
-                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($info.taskId), '$startedDb', '$finished', '$st', $($row.accepted), $($row.duplicated), $($row.rejected), '');"
+            if (-not $t.configOk) {
+                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($t.id), '$startedDb', '$finished', 'skipped', 0, 0, 0, '$(Sql-Safe $t.configNote)');"
+                continue
             }
+            $key = $t.key
+            if ($authRequired) {
+                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($t.id), '$startedDb', '$finished', 'session_expired', 0, 0, 0, '平台会话失效，需要人工续期');"
+                continue
+            }
+            if ($runState.ContainsKey($key) -and $runState[$key] -like 'failed:*') {
+                $code = $runState[$key].Split(':')[1]
+                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($t.id), '$startedDb', '$finished', 'failed', 0, 0, 0, '取数程序退出码 $code');"
+                continue
+            }
+            if (-not $resultByKey.ContainsKey($key)) {
+                Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($t.id), '$startedDb', '$finished', 'failed', 0, 0, 0, '没有拿到该指标的回执');"
+                continue
+            }
+            $r = $resultByKey[$key]
+            $msg = if ($r.status -eq 'NO_DATA') { '该时段平台无数据' } else { '' }
+            Db-Exec "INSERT INTO $dbName.collector_run (task_id, started_at, finished_at, status, accepted, duplicated, rejected, message) VALUES ($($t.id), '$startedDb', '$finished', 'success', $($r.accepted), $($r.duplicated), $($r.rejected), '$(Sql-Safe $msg)');"
         }
-        if ($state -eq 'OK' -or $state -eq 'NO_DATA') {
-            foreach ($m in @('temperature','humidity','light')) {
-                $info = $metricInfo[$m]
-                if (-not $info.enabled) { continue }
-                $type = $info.metricType
-                $latest = Db-Query "SELECT IFNULL(DATE_FORMAT(MAX(sample_time), '%Y-%m-%d %H:%i:%s'),'') FROM $dbName.environment_sample WHERE source='real' AND metric_type='$type';"
-                $value = if ($latest) { $latest } else { $finished }
-                $devicePk = @{ temperature = 2; humidity = 4; light = 10 }[$m]
-                Db-Exec "INSERT INTO $dbName.collector_watermark (platform, device_pk, metric_type, last_sample_time, last_run_at) VALUES ('testfood-guzhen', $devicePk, '$type', '$value', NOW()) ON DUPLICATE KEY UPDATE last_sample_time=VALUES(last_sample_time), last_run_at=NOW();"
-            }
+
+        # 水位按平台 + 设备 + 指标推进，只统计本设备自己的采样
+        foreach ($t in ($tasks | Where-Object { $_.enabled -and $_.configOk })) {
+            if ($authRequired) { continue }
+            if ($runState.ContainsKey($t.key) -and $runState[$t.key] -like 'failed:*') { continue }
+            $value = Db-Query "SELECT IFNULL(DATE_FORMAT(MAX(sample_time),'%Y-%m-%d %H:%i:%s'),'') FROM $dbName.environment_sample WHERE source='real' AND greenhouse_id=$($t.greenhouse) AND device_pk=$($t.devicePk) AND metric_type='$($t.metricType)';"
+            if (-not $value) { continue }
+            Db-Exec "INSERT INTO $dbName.collector_watermark (platform, device_pk, metric_type, last_sample_time, last_run_at) VALUES ('testfood-guzhen', $($t.devicePk), '$($t.metricType)', '$value', NOW()) ON DUPLICATE KEY UPDATE last_sample_time=VALUES(last_sample_time), last_run_at=NOW();"
         }
     }
 
-    Save-Status $state $result $accepted $duplicated $rejected
-    $summary = 'FINISH '+(Get-Date).ToString('o')+' status='+$state+' accepted='+$accepted+' duplicated='+$duplicated+' rejected='+$rejected
+    # 总状态和各启用项一致：全部成功才 OK；任一失败就 FAILED；会话失效优先
+    $enabledTasks = @($tasks | Where-Object { $_.enabled })
+    $failedCount = 0; $successCount = 0; $noDataCount = 0
+    foreach ($t in $enabledTasks) {
+        if (-not $t.configOk) { $failedCount++; continue }
+        if ($runState.ContainsKey($t.key) -and $runState[$t.key] -like 'failed:*') { $failedCount++; continue }
+        if (-not $resultByKey.ContainsKey($t.key)) { $failedCount++; continue }
+        $successCount++
+        if ($resultByKey[$t.key].status -eq 'NO_DATA') { $noDataCount++ }
+    }
+    if ($authRequired) {
+        $state = 'AUTH_REQUIRED'; $result = 1
+        [IO.File]::WriteAllText($marker,'Normal login and CAPTCHA renewal required. '+$attempt,$utf8)
+    } elseif ($failedCount -gt 0) {
+        $state = 'FAILED'; $result = 1
+    } elseif ($noDataCount -eq $successCount) {
+        $state = 'NO_DATA'; $result = 0
+    } else {
+        $state = 'OK'; $result = 0; $lastSuccess = (Get-Date).ToString('o')
+        if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
+    }
+
+    Save-Status $state $result $totA $totD $totR
+    $summary = 'FINISH '+(Get-Date).ToString('o')+' status='+$state+' accepted='+$totA+' duplicated='+$totD+' rejected='+$totR
     [IO.File]::AppendAllText($logFile,($summary+"`r`n`r`n"),$utf8)
     Write-Output $summary
     exit $result
