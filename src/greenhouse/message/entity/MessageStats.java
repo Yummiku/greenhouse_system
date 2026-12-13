@@ -3,7 +3,6 @@ package greenhouse.message.entity;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** 本人可见消息的统计结果：总数、未读、已读及类型分布。 */
 public class MessageStats {
 
     private final long total;

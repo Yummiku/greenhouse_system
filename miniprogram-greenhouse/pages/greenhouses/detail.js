@@ -60,5 +60,13 @@ Page({
     },
     retry() {
         this.load();
+    },
+    goEnv() {
+        const g = this.data.greenhouse;
+        if (!g) { return; }
+        wx.navigateTo({
+            url: '/pages/env/index?id=' + encodeURIComponent(g.id) +
+                '&name=' + encodeURIComponent(g.name || '')
+        });
     }
 });
