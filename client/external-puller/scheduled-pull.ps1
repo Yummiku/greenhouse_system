@@ -35,11 +35,20 @@ if (Test-Path -LiteralPath $propertyFile) {
 }
 function Db-Query($sql) {
     if (-not $mysqlExe) { return '' }
-    return (& $mysqlExe -h 127.0.0.1 -u $dbUser "-p$dbPass" -N -B -e $sql 2>$null | Out-String).Trim()
+    # 口令放环境变量，命令行不再带 -p，也就没有那条 warning；5.1 下 stderr 不会再被当成终止错误
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $env:MYSQL_PWD = $dbPass
+    try { return (& $mysqlExe -h 127.0.0.1 -u $dbUser -N -B -e $sql 2>$null | Out-String).Trim() }
+    finally { $ErrorActionPreference = $old }
 }
 function Db-Exec($sql) {
     if (-not $mysqlExe) { return }
-    & $mysqlExe -h 127.0.0.1 -u $dbUser "-p$dbPass" -e $sql 2>$null | Out-Null
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $env:MYSQL_PWD = $dbPass
+    try { & $mysqlExe -h 127.0.0.1 -u $dbUser -e $sql 2>$null | Out-Null }
+    finally { $ErrorActionPreference = $old }
 }
 function Sql-Safe($text) {
     if ($null -eq $text) { return '' }
