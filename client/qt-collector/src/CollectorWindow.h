@@ -8,8 +8,11 @@
 
 #include <memory>
 
+class QCheckBox;
 class QLabel;
+class QLineEdit;
 class QPlainTextEdit;
+class QProcess;
 class QPushButton;
 class QSpinBox;
 class QTimer;
@@ -37,6 +40,8 @@ private:
     void startPeriodicCollection();
     void stopPeriodicCollection();
     void collectOnce();
+    void collectReal();
+    void finishReal(int exitCode);
 
     void onAttemptStarted(quint64 batchId, int attempt, int maxAttempts, int sampleCount);
     void onAttemptFailed(quint64 batchId, int attempt, int maxAttempts,
@@ -75,6 +80,11 @@ private:
     QLabel* m_attemptsLabel = nullptr;
     QLabel* m_totalLabel = nullptr;
     QPlainTextEdit* m_logView = nullptr;
+    QCheckBox* m_realModeCheck = nullptr;
+    QLineEdit* m_pullerRootEdit = nullptr;
+    QPushButton* m_realButton = nullptr;
+    QLabel* m_realHintLabel = nullptr;
+    QProcess* m_process = nullptr;
 
     bool m_running = false;
     bool m_skipNoticeLogged = false;  // 连续跳过时只在日志里提示一次，避免刷屏

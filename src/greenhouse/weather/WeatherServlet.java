@@ -91,6 +91,7 @@ public class WeatherServlet extends HttpServlet {
                 case "export" -> export(c, q, p);
                 case "manual-list" -> reply(p, 200, "成功", manualList(c, q));
                 case "manual-test" -> reply(p, 200, "已保存", manualTest(c, q, user));
+                case "current" -> reply(p, 200, "成功", currentByLocation(c, q));
                 default -> reply(p, 400, "未知操作", null);
             }
         } catch (IllegalArgumentException e) {
@@ -104,6 +105,224 @@ public class WeatherServlet extends HttpServlet {
     }
 
     // ---------------------------------------------------------------- 地区
+
+    /**
+     * 按访问者位置（坐标或手选城市）查当前天气，15 分钟缓存，失败时回退到该地上次成功结果。
+     * 只把坐标四舍五入到两位小数做缓存键，不保存精确位置；手选城市单独标 manual=true。
+     */
+    private JSONObject currentByLocation(Connection c, HttpServletRequest q) throws Exception {
+        String lat = param(q, "lat", "").trim(), lon = param(q, "lon", "").trim();
+        String city = param(q, "city", "").trim();
+        boolean manual = "1".equals(param(q, "manual", "0")) || !city.isEmpty();
+        if (city.isEmpty() && (lat.isEmpty() || lon.isEmpty())) {
+            throw new IllegalArgumentException("请提供坐标（lat、lon）或手选城市（city）");
+        }
+        double dlat = 0, dlon = 0;
+        if (city.isEmpty()) {
+            try {
+                dlat = Double.parseDouble(lat);
+                dlon = Double.parseDouble(lon);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("坐标格式不正确");
+            }
+            if (dlat < -90 || dlat > 90 || dlon < -180 || dlon > 180) {
+                throw new IllegalArgumentException("坐标超出范围");
+            }
+        }
+        String key = city.isEmpty()
+                ? String.format(java.util.Locale.ROOT, "geo:%.2f,%.2f", dlat, dlon)
+                : "city:" + city.toLowerCase();
+        if (key.length() > 64) key = key.substring(0, 64);
+
+        String base = city.isEmpty()
+                ? property("greenhouse.weather.locationUrl")
+                : property("greenhouse.weather.cityUrl");
+        if (base == null) {
+            base = city.isEmpty() ? "https://wttr.in/{lat},{lon}?format=j1" : "https://wttr.in/{city}?format=j1";
+        }
+        String url = city.isEmpty()
+                ? base.replace("{lat}", String.format(java.util.Locale.ROOT, "%.4f", dlat))
+                        .replace("{lon}", String.format(java.util.Locale.ROOT, "%.4f", dlon))
+                : base.replace("{city}", java.net.URLEncoder.encode(city, java.nio.charset.StandardCharsets.UTF_8));
+
+        Timestamp now = new Timestamp(System.currentTimeMillis());
+        JSONObject cached = null;
+        Timestamp fetched = null;
+        boolean fresh = false;
+        try (PreparedStatement s = c.prepareStatement(
+                "SELECT region_name, temperature, humidity, weather_text, wind, observed_at, fetched_at, "
+                        + "last_success_at, last_error, source, manual FROM weather_location_cache WHERE cache_key=?")) {
+            s.setString(1, key);
+            try (ResultSet r = s.executeQuery()) {
+                if (r.next()) {
+                    fetched = r.getTimestamp("fetched_at");
+                    cached = new JSONObject()
+                            .put("region_name", r.getString("region_name"))
+                            .put("temperature", r.getBigDecimal("temperature"))
+                            .put("humidity", r.getBigDecimal("humidity"))
+                            .put("weather_text", r.getString("weather_text"))
+                            .put("wind", r.getString("wind"))
+                            .put("observed_at", str(r.getTimestamp("observed_at")))
+                            .put("last_success_at", str(r.getTimestamp("last_success_at")))
+                            .put("source", r.getString("source"));
+                    fresh = fetched != null && (now.getTime() - fetched.getTime()) < 15 * 60 * 1000L;
+                }
+            }
+        }
+        // 15 分钟内直接返回缓存，不再打外部接口
+        if (fresh && cached != null && cached.opt("temperature") != null) {
+            return cached.put("cache_used", true).put("manual", manual)
+                    .put("fetched_at", str(fetched)).put("ttl_minutes", 15)
+                    .put("region_name", cached.optString("region_name", city))
+                    .put("error_message", JSONObject.NULL);
+        }
+
+        String regionName = cached == null ? null : cached.optString("region_name", null);
+        String error = null;
+        JSONObject got = null;
+        try {
+            JSONObject body = callApiBody(url);
+            got = parseBody(body);
+            regionName = areaName(c, body, city);
+        } catch (Exception e) {
+            error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            if (error.length() > 200) error = error.substring(0, 200);
+        }
+
+        if (got != null) {
+            Timestamp observed = parseObserved(got.optString("observed_at", null), now);
+            BigDecimal t = new BigDecimal(String.valueOf(got.get("temperature")));
+            BigDecimal h = new BigDecimal(String.valueOf(got.get("humidity")));
+            try (PreparedStatement s = c.prepareStatement(
+                    "INSERT INTO weather_location_cache (cache_key, region_name, temperature, humidity, weather_text, "
+                            + "wind, observed_at, fetched_at, last_success_at, last_error, error_at, source, manual) "
+                            + "VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL,'api',?) "
+                            + "ON DUPLICATE KEY UPDATE region_name=VALUES(region_name), temperature=VALUES(temperature), "
+                            + "humidity=VALUES(humidity), weather_text=VALUES(weather_text), wind=VALUES(wind), "
+                            + "observed_at=VALUES(observed_at), fetched_at=VALUES(fetched_at), "
+                            + "last_success_at=VALUES(last_success_at), last_error=NULL, error_at=NULL, manual=VALUES(manual)")) {
+                s.setString(1, key);
+                s.setString(2, regionName);
+                s.setBigDecimal(3, t);
+                s.setBigDecimal(4, h);
+                s.setString(5, got.optString("text", "—"));
+                s.setString(6, got.optString("wind", "—"));
+                s.setTimestamp(7, observed);
+                s.setTimestamp(8, now);
+                s.setTimestamp(9, now);
+                s.setInt(10, manual ? 1 : 0);
+                s.executeUpdate();
+            }
+            return new JSONObject().put("region_name", regionName).put("temperature", t).put("humidity", h)
+                    .put("weather_text", got.optString("text", "—")).put("wind", got.optString("wind", "—"))
+                    .put("observed_at", TIME.format(observed.toLocalDateTime()))
+                    .put("fetched_at", TIME.format(now.toLocalDateTime()))
+                    .put("last_success_at", TIME.format(now.toLocalDateTime()))
+                    .put("source", "api").put("cache_used", false).put("manual", manual)
+                    .put("ttl_minutes", 15).put("error_message", JSONObject.NULL);
+        }
+
+        // 失败：记录失败，保留上次成功数据
+        try (PreparedStatement s = c.prepareStatement(
+                "INSERT INTO weather_location_cache (cache_key, region_name, fetched_at, last_error, error_at, manual) "
+                        + "VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE last_error=VALUES(last_error), "
+                        + "error_at=VALUES(error_at), manual=VALUES(manual)")) {
+            s.setString(1, key);
+            s.setString(2, regionName);
+            s.setTimestamp(3, now);
+            s.setString(4, error);
+            s.setTimestamp(5, now);
+            s.setInt(6, manual ? 1 : 0);
+            s.executeUpdate();
+        }
+        if (cached != null && cached.opt("temperature") != null) {
+            return cached.put("cache_used", true).put("manual", manual)
+                    .put("fetched_at", str(fetched)).put("ttl_minutes", 15)
+                    .put("error_message", error);
+        }
+        return new JSONObject().put("region_name", regionName).put("temperature", JSONObject.NULL)
+                .put("humidity", JSONObject.NULL).put("weather_text", JSONObject.NULL).put("wind", JSONObject.NULL)
+                .put("observed_at", JSONObject.NULL).put("fetched_at", JSONObject.NULL)
+                .put("last_success_at", JSONObject.NULL).put("source", "api").put("cache_used", false)
+                .put("manual", manual).put("ttl_minutes", 15).put("unavailable", true)
+                .put("error_message", error);
+    }
+
+    private JSONObject callApiBody(String url) throws Exception {
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(8))
+                .header("User-Agent", "greenhouse-system/1.0")
+                .header("Accept", "application/json")
+                .GET().build();
+        HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+        if (resp.statusCode() != 200) throw new IllegalStateException("接口返回 HTTP " + resp.statusCode());
+        return new JSONObject(resp.body());
+    }
+
+    private JSONObject parseBody(JSONObject body) throws Exception {
+        Object temperature = pick(body, property("greenhouse.weather.temperaturePath"), "temperature");
+        Object humidity = pick(body, property("greenhouse.weather.humidityPath"), "humidity");
+        if (temperature == null || humidity == null) {
+            throw new IllegalStateException("接口返回里找不到温度或湿度字段，请检查字段路径配置");
+        }
+        Object text = pick(body, property("greenhouse.weather.textPath"), "text");
+        Object wind = pick(body, property("greenhouse.weather.windPath"), "wind");
+        return new JSONObject().put("temperature", temperature).put("humidity", humidity)
+                .put("text", text == null ? "—" : translateText(String.valueOf(text)))
+                .put("wind", wind == null ? "—" : translateWind(String.valueOf(wind)))
+                .put("observed_at", pick(body, property("greenhouse.weather.timePath"), null));
+    }
+
+    /** 地区名：优先用我们配置里的中文地区名（按坐标就近匹配），匹配不到再用天气接口返回的地名。 */
+    private String areaName(Connection c, JSONObject body, String city) throws SQLException {
+        double lat = 999, lon = 999;
+        try {
+            Object a = pick(body, property("greenhouse.weather.areaLatPath"), null);
+            Object o = pick(body, property("greenhouse.weather.areaLonPath"), null);
+            if (a != null && o != null) {
+                lat = Double.parseDouble(String.valueOf(a));
+                lon = Double.parseDouble(String.valueOf(o));
+            }
+        } catch (Exception ignored) {
+            lat = 999;
+        }
+        if (lat < 900) {
+            try (PreparedStatement s = c.prepareStatement(
+                    "SELECT region_name, latitude, longitude FROM weather_region WHERE enabled=1 "
+                            + "AND latitude IS NOT NULL AND longitude IS NOT NULL")) {
+                double best = 0.6;
+                String name = null;
+                try (ResultSet r = s.executeQuery()) {
+                    while (r.next()) {
+                        double d = Math.abs(r.getBigDecimal("latitude").doubleValue() - lat)
+                                + Math.abs(r.getBigDecimal("longitude").doubleValue() - lon);
+                        if (d < best) {
+                            best = d;
+                            name = r.getString("region_name");
+                        }
+                    }
+                }
+                if (name != null) return name;
+            }
+        }
+        Object area = pick(body, property("greenhouse.weather.areaPath"), null);
+        if (area != null && !String.valueOf(area).isBlank()) return String.valueOf(area);
+        return city == null || city.isBlank() ? "当前所在地" : city;
+    }
+
+    private Timestamp parseObserved(String raw, Timestamp fallback) {
+        if (raw != null && !raw.isBlank()) {
+            try {
+                java.time.LocalDateTime t = java.time.LocalDateTime.parse(raw.trim(),
+                        DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm a", java.util.Locale.ENGLISH));
+                return Timestamp.valueOf(t);
+            } catch (Exception ignored) {
+                // 时间格式对不上就用当前时间
+            }
+        }
+        return fallback;
+    }
 
     private JSONArray regions(Connection c) throws SQLException, JSONException {
         JSONArray out = new JSONArray();

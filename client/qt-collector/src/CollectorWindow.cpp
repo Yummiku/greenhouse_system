@@ -4,7 +4,11 @@
 #include "CollectorConfig.h"
 #include "SampleGenerator.h"
 
+#include <QCheckBox>
 #include <QDir>
+#include <QLineEdit>
+#include <QProcess>
+#include <QRegularExpression>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -68,6 +72,17 @@ CollectorWindow::CollectorWindow(QString configPath, QWidget* parent)
         }
     });
     connect(m_uploadButton, &QPushButton::clicked, this, &CollectorWindow::collectOnce);
+    connect(m_realButton, &QPushButton::clicked, this, &CollectorWindow::collectReal);
+    m_process = new QProcess(this);
+    m_process->setProcessChannelMode(QProcess::MergedChannels);
+    connect(m_process, &QProcess::readyRead, this, [this]() {
+        const QString text = QString::fromLocal8Bit(m_process->readAll());
+        for (const QString& line : text.split(QRegularExpression(QStringLiteral("\r?\n")), Qt::SkipEmptyParts)) {
+            appendLog(line, kNeutralColor);
+        }
+    });
+    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this](int code, QProcess::ExitStatus) { finishReal(code); });
     connect(m_intervalSpin, &QSpinBox::valueChanged, this, [this](int value) {
         if (m_running) {
             m_timer->start(value);
@@ -159,6 +174,20 @@ void CollectorWindow::buildUi()
     buttonRow->addWidget(m_uploadButton);
     buttonRow->addStretch(1);
     controlLayout->addLayout(buttonRow);
+
+    // 真实源：调用项目里的采集脚本，结果仍显示在本窗口
+    auto* realRow = new QHBoxLayout();
+    m_realModeCheck = new QCheckBox(QStringLiteral("使用真实数据源（调用外部采集程序）"), this);
+    m_pullerRootEdit = new QLineEdit(this);
+    m_pullerRootEdit->setPlaceholderText(QStringLiteral("项目根目录，例如 E:\\greenhouse_system"));
+    m_realButton = new QPushButton(QStringLiteral("立即读取真实数据"), this);
+    realRow->addWidget(m_realModeCheck);
+    realRow->addWidget(m_pullerRootEdit, 1);
+    realRow->addWidget(m_realButton);
+    controlLayout->addLayout(realRow);
+    m_realHintLabel = new QLabel(QStringLiteral("勾选后由本程序调用 client\\external-puller\\run-once.cmd 读取平台数据并上传；启用真实源时请停用 Windows 计划任务。"), this);
+    m_realHintLabel->setWordWrap(true);
+    controlLayout->addWidget(m_realHintLabel);
 
     auto* stateRow = new QHBoxLayout();
     stateRow->addWidget(new QLabel(QStringLiteral("连接状态："), this));
@@ -384,6 +413,10 @@ void CollectorWindow::collectOnce()
         return;
     }
 
+    if (m_realModeCheck && m_realModeCheck->isChecked()) {
+        collectReal();
+        return;
+    }
     if (m_client->isBusy()) {
         // 上一批还在路上或正在退避等待：跳过本次 tick，保证请求绝不重叠。
         setConnectionState(QStringLiteral("跳过本次采集：上一批尚未完成"), kWarnColor);
@@ -422,6 +455,61 @@ void CollectorWindow::collectOnce()
                   .arg(static_cast<int>(samples.size()))
                   .arg(descriptions.join(QStringLiteral("，"))),
               kNeutralColor);
+}
+
+void CollectorWindow::collectReal()
+{
+    if (m_process->state() != QProcess::NotRunning) {
+        setConnectionState(QStringLiteral("上一次真实读取还在进行"), kWarnColor);
+        return;
+    }
+    const QString root = m_pullerRootEdit->text().trimmed();
+    if (root.isEmpty()) {
+        setConnectionState(QStringLiteral("请填写项目根目录"), kErrorColor);
+        return;
+    }
+    const QString batch = QDir(root).filePath(QStringLiteral("client/external-puller/run-once.cmd"));
+    if (!QFileInfo::exists(batch)) {
+        setConnectionState(QStringLiteral("找不到采集脚本：") + batch, kErrorColor);
+        return;
+    }
+    setConnectionState(QStringLiteral("读取真实数据中…"), kNeutralColor);
+    appendLog(QStringLiteral("调用真实采集：") + batch, kNeutralColor);
+    m_process->setWorkingDirectory(root);
+    m_process->start(QStringLiteral("cmd.exe"),
+                     {QStringLiteral("/d"), QStringLiteral("/s"), QStringLiteral("/c"),
+                      QStringLiteral("\"") + batch + QStringLiteral("\" - - - - -")});
+}
+
+void CollectorWindow::finishReal(int exitCode)
+{
+    const QString text = QString::fromLocal8Bit(m_process->readAll());
+    if (!text.trimmed().isEmpty()) {
+        for (const QString& line : text.split(QRegularExpression(QStringLiteral("\r?\n")), Qt::SkipEmptyParts)) {
+            appendLog(line, kNeutralColor);
+        }
+    }
+    int accepted = 0, duplicated = 0, rejected = 0;
+    static const QRegularExpression resultRe(QStringLiteral("RESULT accepted=(\\d+) duplicated=(\\d+) rejected=(\\d+)"));
+    auto it = resultRe.globalMatch(text);
+    while (it.hasNext()) {
+        const auto m = it.next();
+        accepted += m.captured(1).toInt();
+        duplicated += m.captured(2).toInt();
+        rejected += m.captured(3).toInt();
+    }
+    m_batchAcceptedLabel->setText(QString::number(accepted));
+    m_batchDuplicatedLabel->setText(QString::number(duplicated));
+    m_batchRejectedLabel->setText(QString::number(rejected));
+    m_attemptsLabel->setText(QStringLiteral("1"));
+    if (exitCode == 3) {
+        setConnectionState(QStringLiteral("平台会话失效，需要人工验证码续期（renew-session.cmd）"), kWarnColor);
+        appendLog(QStringLiteral("会话失效：请先运行 renew-session.cmd 输入验证码"), kErrorColor);
+    } else if (exitCode == 0) {
+        setConnectionState(QStringLiteral("真实读取完成：新增 %1，重复 %2，拒绝 %3").arg(accepted).arg(duplicated).arg(rejected), kOkColor);
+    } else {
+        setConnectionState(QStringLiteral("真实读取失败（退出码 %1），详见日志").arg(exitCode), kErrorColor);
+    }
 }
 
 void CollectorWindow::onAttemptStarted(quint64 batchId, int attempt, int maxAttempts,
