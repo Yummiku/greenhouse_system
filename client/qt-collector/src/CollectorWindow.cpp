@@ -5,6 +5,12 @@
 #include "SampleGenerator.h"
 
 #include <QCheckBox>
+#include <QCloseEvent>
+#include <QMenu>
+#include <QMessageBox>
+#include <QSystemTrayIcon>
+#include <QStyle>
+#include <QApplication>
 #include <QDir>
 #include <QLineEdit>
 #include <QProcess>
@@ -73,6 +79,8 @@ CollectorWindow::CollectorWindow(QString configPath, QWidget* parent)
     });
     connect(m_uploadButton, &QPushButton::clicked, this, &CollectorWindow::collectOnce);
     connect(m_realButton, &QPushButton::clicked, this, &CollectorWindow::collectReal);
+    connect(m_realModeCheck, &QCheckBox::toggled, this, &CollectorWindow::toggleRealMode);
+    setupTray();
     m_process = new QProcess(this);
     m_process->setProcessChannelMode(QProcess::MergedChannels);
     connect(m_process, &QProcess::readyRead, this, [this]() {
@@ -94,6 +102,111 @@ CollectorWindow::CollectorWindow(QString configPath, QWidget* parent)
 }
 
 CollectorWindow::~CollectorWindow() = default;
+
+void CollectorWindow::setupTray()
+{
+    if (!QSystemTrayIcon::isSystemTrayAvailable()) {
+        m_realHintLabel->setText(m_realHintLabel->text() + QStringLiteral("（系统托盘不可用）"));
+        return;
+    }
+    m_tray = new QSystemTrayIcon(this);
+    m_tray->setIcon(windowIcon().isNull() ? style()->standardIcon(QStyle::SP_ComputerIcon) : windowIcon());
+    m_tray->setToolTip(QStringLiteral("大棚环境数据采集客户端"));
+    auto* menu = new QMenu(this);
+    menu->addAction(QStringLiteral("显示主窗口"), this, [this]() {
+        showNormal();
+        raise();
+        activateWindow();
+    });
+    menu->addAction(QStringLiteral("退出"), this, [this]() {
+        if (QMessageBox::question(this, QStringLiteral("退出确认"),
+                QStringLiteral("退出后定时采集会停止，确认退出？")) == QMessageBox::Yes) {
+            m_quitRequested = true;
+            if (m_running) stopPeriodicCollection();
+            if (m_taskDisabledByUs) setWindowsTask(false);
+            qApp->quit();
+        }
+    });
+    m_tray->setContextMenu(menu);
+    connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::DoubleClick) {
+            showNormal();
+            raise();
+            activateWindow();
+        }
+    });
+    m_tray->show();
+}
+
+void CollectorWindow::closeEvent(QCloseEvent* event)
+{
+    if (m_quitRequested || !m_tray || !m_tray->isVisible()) {
+        // 没有托盘时关闭窗口就是退出，不能留下看不见的进程
+        if (m_running) stopPeriodicCollection();
+        if (m_taskDisabledByUs) setWindowsTask(false);
+        event->accept();
+        qApp->quit();
+        return;
+    }
+    QMessageBox box(this);
+    box.setWindowTitle(QStringLiteral("关闭确认"));
+    box.setText(QStringLiteral("最小化到托盘，还是退出程序？"));
+    QPushButton* minimize = box.addButton(QStringLiteral("最小化到托盘"), QMessageBox::AcceptRole);
+    QPushButton* quit = box.addButton(QStringLiteral("退出程序"), QMessageBox::DestructiveRole);
+    box.addButton(QStringLiteral("取消"), QMessageBox::RejectRole);
+    box.exec();
+    if (box.clickedButton() == minimize) {
+        event->ignore();
+        hide();
+        return;
+    }
+    if (box.clickedButton() == quit) {
+        m_quitRequested = true;
+        if (m_running) stopPeriodicCollection();
+        if (m_taskDisabledByUs) setWindowsTask(false);
+        event->accept();
+        return;
+    }
+    event->ignore();
+}
+
+bool CollectorWindow::setWindowsTask(bool disable)
+{
+    const QStringList args = {QStringLiteral("/Change"), QStringLiteral("/TN"),
+                              QStringLiteral("XM06-Testfood-Collector"),
+                              disable ? QStringLiteral("/DISABLE") : QStringLiteral("/ENABLE")};
+    const int code = QProcess::execute(QStringLiteral("schtasks"), args);
+    if (code == 0) {
+        m_taskDisabledByUs = disable;
+        appendLog(disable ? QStringLiteral("已停用 Windows 计划任务 XM06-Testfood-Collector")
+                          : QStringLiteral("已恢复 Windows 计划任务 XM06-Testfood-Collector"),
+                  kNeutralColor);
+        return true;
+    }
+    appendLog(QStringLiteral("计划任务操作失败（退出码 %1），请手动检查 XM06-Testfood-Collector").arg(code),
+              kWarnColor);
+    return false;
+}
+
+void CollectorWindow::toggleRealMode(bool on)
+{
+    if (on) {
+        m_intervalSpin->setSuffix(QStringLiteral(" 分钟"));
+        m_intervalSpin->setRange(1, 1440);
+        m_intervalSpin->setSingleStep(1);
+        m_intervalSpin->setValue(2);
+        if (m_running) m_timer->start(m_intervalSpin->value() * 60000);
+        m_realHintLabel->setText(QStringLiteral("真实源：调用项目里的 run-once.cmd 读取并上传。开始定时后会自动停用 Windows 计划任务 XM06-Testfood-Collector。"));
+    } else {
+        m_intervalSpin->setSuffix(QStringLiteral(" ms"));
+        m_intervalSpin->setRange(500, 3600000);
+        m_intervalSpin->setSingleStep(500);
+        m_intervalSpin->setValue(2000);
+        if (m_running) m_timer->start(m_intervalSpin->value());
+        if (m_taskDisabledByUs) setWindowsTask(false);
+        m_realHintLabel->setText(QStringLiteral("勾选后由本程序调用 client\\external-puller\\run-once.cmd 读取平台数据并上传。"));
+    }
+}
 
 void CollectorWindow::buildUi()
 {
@@ -371,7 +484,13 @@ void CollectorWindow::startPeriodicCollection()
 
     m_running = true;
     m_skipNoticeLogged = false;
-    m_timer->start(qBound(500, m_intervalSpin->value(), 3600000));
+    if (m_realModeCheck->isChecked()) {
+        // 真实源调度：停用同源 Windows 计划任务，避免两套同时跑
+        setWindowsTask(true);
+        m_timer->start(m_intervalSpin->value() * 60000);
+    } else {
+        m_timer->start(qBound(500, m_intervalSpin->value(), 3600000));
+    }
     applyRunningState();
     setConnectionState(QStringLiteral("已开始：等待首次上传"), kNeutralColor);
     appendLog(QStringLiteral("开始定时采集：每 %1 ms 上传一批").arg(m_timer->interval()), kOkColor);
