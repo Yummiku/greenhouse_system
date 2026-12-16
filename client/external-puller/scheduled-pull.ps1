@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$ProjectRoot, [string]$Java = 'java.exe')
+﻿param([Parameter(Mandatory=$true)][string]$ProjectRoot, [string]$Java = 'java.exe')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $tools = Join-Path $root 'client\external-puller'
