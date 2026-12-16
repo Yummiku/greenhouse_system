@@ -153,6 +153,17 @@ try {
     # 近期窗口固定 26 小时：无论历史缺口多大，都先把近期这批读出来上传，不和补采混在一起。
     $now = Get-Date
     $incStart = $now.AddHours(-26)
+    # 正常运行时只补最近一小段（上次成功前 10 分钟起），不必每轮重复搬 26 小时；
+    # 只有水位缺失或过旧时才退回 26 小时窗口，其余历史缺口交给补采队列。
+    if ($mysqlExe) {
+        $minWm = Db-Query "SELECT IFNULL(DATE_FORMAT(MIN(last_sample_time),'%Y-%m-%d %H:%i:%s'),'') FROM $dbName.collector_watermark WHERE platform='testfood-guzhen' AND metric_type IN ('air_temperature','air_humidity','illuminance');"
+        if ($minWm) {
+            $oldest = [datetime]::ParseExact(($minWm -split '\r?\n')[0].Trim(),'yyyy-MM-dd HH:mm:ss',$null)
+            if ($oldest -gt $now.AddHours(-30)) {
+                $incStart = $oldest.AddMinutes(-10)
+            }
+        }
+    }
     $ws = $incStart.ToString('yyyy-MM-ddTHH:mm:ss')
     $we = $now.ToString('yyyy-MM-ddTHH:mm:ss')
     $start = New-Object Diagnostics.ProcessStartInfo
@@ -271,8 +282,8 @@ try {
     # ============================================================ 三、历史补采（限定时段，失败只记区间）
     $bfA = 0L; $bfD = 0L; $bfR = 0L; $bfDone = 0; $bfFail = 0
     if ($mysqlExe -and $tasks.Count -gt 0 -and -not $authRequired) {
-        $deadline = (Get-Date).AddSeconds(150)
-        $gaps = Db-Query "SELECT id, greenhouse_id, device_pk, metric_type, DATE_FORMAT(gap_from,'%Y-%m-%d %H:%i:%s'), DATE_FORMAT(gap_to,'%Y-%m-%d %H:%i:%s'), attempts FROM $dbName.collector_backfill_gap WHERE platform='testfood-guzhen' AND status IN ('pending','failed') ORDER BY gap_from LIMIT 6;"
+        $deadline = (Get-Date).AddSeconds(55)   # 计划任务每 2 分钟一轮，补采限时 55 秒，保证本轮按时收尾
+        $gaps = Db-Query "SELECT id, greenhouse_id, device_pk, metric_type, DATE_FORMAT(gap_from,'%Y-%m-%d %H:%i:%s'), DATE_FORMAT(gap_to,'%Y-%m-%d %H:%i:%s'), attempts FROM $dbName.collector_backfill_gap WHERE platform='testfood-guzhen' AND status IN ('pending','failed') ORDER BY gap_from LIMIT 3;"
         foreach ($line in ($gaps -split '\r?\n')) {
             if ((Get-Date) -gt $deadline) { break }
             $p = $line.Trim() -split '\t'
