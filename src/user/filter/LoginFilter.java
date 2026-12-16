@@ -40,7 +40,8 @@ public class LoginFilter implements Filter {
                 || "/api/week08/location".equals(w08Path)
                 || ("/api/week08/bind".equals(w08Path)
                 && "ping".equals(request.getParameter("action")))
-                || "/api/week08/auth".equals(w08Path)) {
+                || "/api/week08/auth".equals(w08Path)
+                || "/api/mini/environment".equals(w08Path)) { // 环境查询，MiniEnvironmentServlet 自己校验 token
             chain.doFilter(request, response);
             return;
         }

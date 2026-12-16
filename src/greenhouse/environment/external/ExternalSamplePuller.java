@@ -43,10 +43,17 @@ public final class ExternalSamplePuller {
         String configPath = null;
         boolean dryRun = false;
         int repeat = 1;
+        int lookbackDays = 0;
+        int maxPagesOverride = 0;
+        String windowStart = null, windowEnd = null;
         for (int i=0;i<args.length;i++) {
             if ("--config".equals(args[i]) && i+1<args.length) configPath=args[++i];
             else if ("--dry-run".equals(args[i])) dryRun=true;
             else if ("--repeat".equals(args[i]) && i+1<args.length) repeat=Integer.parseInt(args[++i]);
+            else if ("--lookback-days".equals(args[i]) && i+1<args.length) lookbackDays=Integer.parseInt(args[++i]);
+            else if ("--max-pages".equals(args[i]) && i+1<args.length) maxPagesOverride=Integer.parseInt(args[++i]);
+            else if ("--window-start".equals(args[i]) && i+1<args.length) windowStart=args[++i];
+            else if ("--window-end".equals(args[i]) && i+1<args.length) windowEnd=args[++i];
             else throw new IllegalArgumentException("Unknown or incomplete argument: " + args[i]);
         }
         if(configPath==null || repeat<1 || repeat>100000) throw new IllegalArgumentException("Use --config <file> [--repeat 1..100000] [--dry-run]");
@@ -55,6 +62,26 @@ public final class ExternalSamplePuller {
         Path base=file.getParent();
         String platform=required(config,"platform"), deviceCode=required(config,"device_code"), metric=required(config,"metric_type");
         if(!"real".equals(config.optString("source","real"))) throw new IllegalArgumentException("External fetch requires source=real");
+        // 补采用：命令行可以把回看天数和分页上限撑大，不用改配置文件
+        if (lookbackDays > 0) {
+            if (lookbackDays < 1 || lookbackDays > 366) throw new IllegalArgumentException("--lookback-days must be 1..366");
+            config.put("lookback_days", lookbackDays);
+        }
+        // 分段补采：命令行直接给一个时间窗，覆盖配置里的 {window_start}/{window_end}
+        // 时间窗参数允许用 - 分隔的 ISO 形式（yyyy-MM-ddTHH:mm:ss），这里统一成平台要的空格形式
+        if (windowStart != null) config.put("window_start", normalizeTime(windowStart));
+        if (windowEnd != null) config.put("window_end", normalizeTime(windowEnd));
+        if (maxPagesOverride > 0) {
+            if (maxPagesOverride < 1 || maxPagesOverride > 1000) throw new IllegalArgumentException("--max-pages must be 1..1000");
+            JSONObject pg = config.optJSONObject("pagination");
+            if (pg == null) {
+                pg = new JSONObject();
+                JSONObject params = config.optJSONObject("form_params");
+                pg.put("size", Math.min(200, Math.max(1, repeat)));
+                config.put("pagination", pg);
+            }
+            pg.put("max_pages", maxPagesOverride);
+        }
         int batchSize=config.optInt("batch_size",200);
         if(batchSize<1 || batchSize>200) throw new IllegalArgumentException("batch_size must be 1..200");
         String mode=config.optString("authentication_mode","manual_cookie");
@@ -128,6 +155,11 @@ public final class ExternalSamplePuller {
         if(text.isBlank() || text.contains("\n") || text.contains("\r")) throw new IOException("Credential must be a non-empty single line: "+file);
         return text;
     }
+    private static String normalizeTime(String text) {
+        String t = text.trim().replace('T', ' ');
+        if (t.length() == 16) t = t + ":00";
+        return t;
+    }
     private static String form(JSONObject params,JSONObject config) throws Exception {
         StringBuilder out=new StringBuilder();
         if(params==null) return "";
@@ -137,8 +169,10 @@ public final class ExternalSamplePuller {
         var it=params.keys();
         while(it.hasNext()) {
             String k=String.valueOf(it.next()),v=params.optString(k,"");
-            v=v.replace("{today_start}",today+" 00:00:00").replace("{today_end}",today+" 23:59:59")
-                .replace("{window_start}",today.minusDays(days-1L)+" 00:00:00").replace("{window_end}",today+" 23:59:59");
+            String ws=config.optString("window_start",""), we=config.optString("window_end","");
+            if(!ws.isEmpty()) v=v.replace("{window_start}",ws); else v=v.replace("{window_start}",today.minusDays(days-1L)+" 00:00:00");
+            if(!we.isEmpty()) v=v.replace("{window_end}",we); else v=v.replace("{window_end}",today+" 23:59:59");
+            v=v.replace("{today_start}",today+" 00:00:00").replace("{today_end}",today+" 23:59:59");
             if(out.length()>0)out.append('&');
             out.append(URLEncoder.encode(k,StandardCharsets.UTF_8)).append('=').append(URLEncoder.encode(v,StandardCharsets.UTF_8));
         }
