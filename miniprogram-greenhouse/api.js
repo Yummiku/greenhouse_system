@@ -60,6 +60,7 @@ function login() {
 module.exports = {
     get: data => request('/api/mini/greenhouses', data),
     notices: data => request('/api/mini/work-notices', data),
+    env: data => request('/api/mini/environment', data),
     login,
     bind: text => request('/api/week08/auth', {
         action: 'bind_user',

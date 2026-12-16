@@ -19,8 +19,8 @@ $arguments = '//B //Nologo "'+$runner+'" "'+$javaPath+'"'
 $xml = @"
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>XM06 testfood collection every 10 minutes while the current user is logged on. Logs are kept beside the collector.</Description></RegistrationInfo>
-  <Triggers><TimeTrigger><Repetition><Interval>PT10M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition><StartBoundary>$firstRun</StartBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
+  <RegistrationInfo><Description>XM06 testfood collection every 2 minutes while the current user is logged on. Logs are kept beside the collector.</Description></RegistrationInfo>
+  <Triggers><TimeTrigger><Repetition><Interval>PT2M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition><StartBoundary>$firstRun</StartBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
   <Principals><Principal id="Collector"><UserId>$account</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><Enabled>true</Enabled><ExecutionTimeLimit>PT9M</ExecutionTimeLimit><Priority>7</Priority></Settings>
   <Actions Context="Collector"><Exec><Command>$(Escape-Xml $launcher)</Command><Arguments>$(Escape-Xml $arguments)</Arguments><WorkingDirectory>$(Escape-Xml $root)</WorkingDirectory></Exec></Actions>

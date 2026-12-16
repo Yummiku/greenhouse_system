@@ -38,6 +38,7 @@ QString resolveConfigPath(const QString& cliPath)
 
 int main(int argc, char* argv[])
 {
+    // 关闭主窗口时可以只最小化到托盘，不结束程序
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("w12-qt-collector"));
     QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
@@ -59,6 +60,8 @@ int main(int argc, char* argv[])
 
     const QString configPath = resolveConfigPath(parser.value(configOption));
     qInfo().noquote() << QStringLiteral("使用配置文件:") << QDir::toNativeSeparators(configPath);
+
+    QApplication::setQuitOnLastWindowClosed(false);
 
     CollectorWindow window(configPath);
     window.show();

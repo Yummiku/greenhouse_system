@@ -60,5 +60,11 @@ Page({
     },
     retry() {
         this.load();
+    },
+    goEnv() {
+        const g = this.data.greenhouse || {};
+        wx.navigateTo({
+            url: '/pages/env/index?greenhouse_id=' + (g.id || this.id || 0) + '&name=' + encodeURIComponent(g.name || '')
+        });
     }
 });

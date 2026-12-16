@@ -8,11 +8,16 @@
 
 #include <memory>
 
+class QCheckBox;
 class QLabel;
+class QLineEdit;
 class QPlainTextEdit;
+class QProcess;
 class QPushButton;
 class QSpinBox;
+class QSystemTrayIcon;
 class QTimer;
+class QCloseEvent;
 
 namespace collector {
 class CollectorClient;
@@ -28,6 +33,7 @@ class CollectorWindow : public QWidget
 public:
     explicit CollectorWindow(QString configPath, QWidget* parent = nullptr);
     ~CollectorWindow() override;
+    void closeEvent(QCloseEvent* event) override;
 
 private:
     void buildUi();
@@ -37,6 +43,11 @@ private:
     void startPeriodicCollection();
     void stopPeriodicCollection();
     void collectOnce();
+    void collectReal();
+    void finishReal(int exitCode);
+    void setupTray();
+    bool setWindowsTask(bool disable);
+    void toggleRealMode(bool on);
 
     void onAttemptStarted(quint64 batchId, int attempt, int maxAttempts, int sampleCount);
     void onAttemptFailed(quint64 batchId, int attempt, int maxAttempts,
@@ -75,6 +86,14 @@ private:
     QLabel* m_attemptsLabel = nullptr;
     QLabel* m_totalLabel = nullptr;
     QPlainTextEdit* m_logView = nullptr;
+    QCheckBox* m_realModeCheck = nullptr;
+    QLineEdit* m_pullerRootEdit = nullptr;
+    QPushButton* m_realButton = nullptr;
+    QLabel* m_realHintLabel = nullptr;
+    QProcess* m_process = nullptr;
+    QSystemTrayIcon* m_tray = nullptr;
+    bool m_quitRequested = false;
+    bool m_taskDisabledByUs = false;
 
     bool m_running = false;
     bool m_skipNoticeLogged = false;  // 连续跳过时只在日志里提示一次，避免刷屏
