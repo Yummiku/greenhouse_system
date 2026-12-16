@@ -287,6 +287,9 @@ public class CollectorTaskServlet extends HttpServlet {
         out.put("recent_errors", recentErrors);
         out.put("need_renewal", needRenewal);
         out.put("schedule_interval_minutes", scheduleInterval());
+        out.put("schedule_task_name", collectorTaskName());
+        out.put("schedule_hint", "调度周期与入口由 Windows 计划任务控制：目前每 " + scheduleInterval()
+                + " 分钟；修改周期请运行 client\\external-puller\\install-task.ps1 -ProjectRoot <仓库根>（任务 XM06-Testfood-Collector）。");
         out.put("renew_hint", needRenewal
                 ? "平台会话已失效，需要人工输验证码续期（双击 renew-session.cmd），续期后自动补采。"
                 : "");
@@ -435,7 +438,21 @@ public class CollectorTaskServlet extends HttpServlet {
     }
 
     /** 计划任务实际周期（分钟）；只用于页面显示，修改要到 install-task.ps1 / 计划任务里改。 */
+    /** 读取计划任务真实调度周期（分钟），读不到才退回配置里的值。 */
     private int scheduleInterval() {
+        try {
+            Process p = new ProcessBuilder("schtasks", "/Query", "/TN", collectorTaskName(), "/XML")
+                    .redirectErrorStream(true).start();
+            String xml = new String(p.getInputStream().readAllBytes(),
+                    java.nio.charset.Charset.defaultCharset());
+            if (p.waitFor() == 0) {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("<Interval>PT(\\d+)M</Interval>").matcher(xml);
+                if (m.find()) return Integer.parseInt(m.group(1));
+            }
+        } catch (Exception ignored) {
+            // 计划任务不存在或不可读时退回配置值
+        }
         try {
             java.util.Properties p = new java.util.Properties();
             String path = getServletContext().getRealPath("/WEB-INF/greenhouse.local.properties");
@@ -450,6 +467,27 @@ public class CollectorTaskServlet extends HttpServlet {
             // 读不到就用默认 2
         }
         return 2;
+    }
+
+    private String collectorTaskName() {
+        String taskName = "XM06-Testfood-Collector";
+        try {
+            java.util.Properties p = new java.util.Properties();
+            String path = getServletContext().getRealPath("/WEB-INF/greenhouse.local.properties");
+            if (path != null) {
+                try (java.io.Reader r = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of(path),
+                        java.nio.charset.StandardCharsets.UTF_8)) {
+                    p.load(r);
+                }
+                String configured = p.getProperty("greenhouse.collector.taskName", "").trim();
+                if (!configured.isEmpty()) {
+                    taskName = configured;
+                }
+            }
+        } catch (Exception ignored) {
+            // 读不到就用默认名
+        }
+        return taskName;
     }
 
     private void markGroup(Connection c, String groupId, String status, String message) throws SQLException {

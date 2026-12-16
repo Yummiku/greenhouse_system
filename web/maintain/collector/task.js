@@ -113,6 +113,10 @@
                 parts.push('实际调度：每 ' + d.schedule_interval_minutes + ' 分钟（Windows 计划任务只读）');
             }
             box.textContent = parts.join('　');
+            var sched = $('schedule-info');
+            if (sched && d.schedule_hint) {
+                sched.textContent = d.schedule_hint;
+            }
             if (d.need_renewal) {
                 var tip = document.createElement('div');
                 tip.className = 'task-renew';

@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][string]$ProjectRoot, [string]$Java = 'java.exe')
+param([Parameter(Mandatory=$true)][string]$ProjectRoot, [string]$Java = 'java.exe')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $tools = Join-Path $root 'client\external-puller'
@@ -337,6 +337,10 @@ try {
             $bfFail++
             $tail = ($outText.Trim() -split '\r?\n' | Select-Object -Last 1)
             if (-not $tail) { $tail = 'exit ' + $code }
+            $isPagination = ($outText -match 'Pagination limit' -or $outText -match 'max_pages')
+            if ($isPagination) {
+                $tail = '分页上限：该区间样本过多，未能取全'
+            }
             # 分页上限：二拆分页，保留原区间记录，等下一轮继续
             $span = ([datetime]::ParseExact($gt,'yyyy-MM-dd HH:mm:ss',$null)) - ([datetime]::ParseExact($gf,'yyyy-MM-dd HH:mm:ss',$null))
             if (($outText -match 'Pagination limit' -or $outText -match 'max_pages') -and $span.TotalMinutes -ge 30) {
