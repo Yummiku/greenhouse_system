@@ -1,0 +1,60 @@
+{
+  "A": {
+    "greenhouse_id": 32,
+    "greenhouse_code": "W16-LOWTEMP-A",
+    "greenhouse_name": "第16周低温专用QA甲棚",
+    "status": "enabled"
+  },
+  "B": {
+    "greenhouse_id": 33,
+    "greenhouse_code": "W16-LOWTEMP-B",
+    "greenhouse_name": "第16周低温专用QA乙棚",
+    "status": "enabled"
+  },
+  "A-TEMP": {
+    "device_name": "第16周专用QA空气温度传感器-A",
+    "unit": "℃",
+    "device_pk": 51,
+    "greenhouse_name": "第16周低温专用QA甲棚",
+    "control_purpose": "",
+    "device_code": "W16-LOWTEMP-A-TEMP",
+    "metric_type": "air_temperature",
+    "device_type": "sensor",
+    "greenhouse_id": 32
+  },
+  "B-TEMP": {
+    "device_name": "第16周专用QA空气温度传感器-B",
+    "unit": "℃",
+    "device_pk": 52,
+    "greenhouse_name": "第16周低温专用QA乙棚",
+    "control_purpose": "",
+    "device_code": "W16-LOWTEMP-B-TEMP",
+    "metric_type": "air_temperature",
+    "device_type": "sensor",
+    "greenhouse_id": 33
+  },
+  "A-HEATER": {
+    "device_name": "模拟加热执行器（仅模拟，未连接实体设备）",
+    "unit": "-",
+    "device_pk": 53,
+    "greenhouse_name": "第16周低温专用QA甲棚",
+    "control_purpose": "heating",
+    "device_code": "W16-LOWTEMP-A-HEATER",
+    "metric_type": "control",
+    "device_type": "control",
+    "greenhouse_id": 32
+  },
+  "threshold_rule_count": {
+    "A": 0,
+    "B": 0
+  },
+  "environment": {
+    "database": "本机隔离127.0.0.1:13366 / greenhouse_system",
+    "url": "http://127.0.0.1:10014/greenhouse_system/",
+    "version": "ee25e19基线加本轮heating支持，最终提交见feature/w15-greenhouse分支HEAD；未同步其他成员环境",
+    "scope": "本机QA，未部署组员或正式环境；localhost仅本机可用",
+    "time_window": "本机专用QA已就绪；共同窗口需李/唐/戴确认同一部署环境，不预先运行采样或换绑"
+  },
+  "safety": "未上传20/5/4/18样本、未建规则指令、未解绑换绑、未修改演示设备；先记录事件样本指令ID，再换绑，结束恢复。停用采集任务由唐的任务管理验证，大棚模块不替代。",
+  "heating_status": "用途与归属绑定验证通过；未实现或验证真实指令下发/启停回执"
+}

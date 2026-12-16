@@ -1,0 +1,57 @@
+[
+  {
+    "test": "绑定专用模拟加热设备",
+    "http": 200,
+    "passed": true
+  },
+  {
+    "test": "加热设备归属和用途",
+    "http": 200,
+    "passed": true
+  },
+  {
+    "test": "控制设备不可采样",
+    "http": 200,
+    "passed": true
+  },
+  {
+    "test": "无效控制用途拒绝",
+    "http": 400,
+    "passed": true
+  },
+  {
+    "test": "温度传感器不能作为加热控制",
+    "http": 400,
+    "passed": true
+  },
+  {
+    "test": "新增专门历史验证设备",
+    "http": 200,
+    "passed": true
+  },
+  {
+    "test": "历史验证设备绑定加热",
+    "http": 200,
+    "passed": true
+  },
+  {
+    "test": "仅解绑历史验证设备",
+    "http": 200,
+    "passed": true
+  },
+  {
+    "test": "解绑历史保存heating",
+    "http": 200,
+    "passed": true
+  },
+  {
+    "test": "CSV中文加热",
+    "http": 200,
+    "passed": true
+  },
+  {
+    "test": "worker不能绑定加热",
+    "http": 403,
+    "passed": true
+  }
+]

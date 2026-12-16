@@ -39,7 +39,7 @@ Page({
             const purposes = {
                 ventilation: '通风',
                 cooling: '降温',
-                irrigation: '灌溉'
+                irrigation: '灌溉', heating: '加热'
             };
             this.setData({
                 ...r.data,

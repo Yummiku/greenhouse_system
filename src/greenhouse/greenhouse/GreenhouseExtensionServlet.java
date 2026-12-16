@@ -280,7 +280,9 @@ public class GreenhouseExtensionServlet extends HttpServlet {
                   "cooling",
                   "降温",
                   "irrigation",
-                  "灌溉");
+                  "灌溉",
+                  "heating",
+                  "加热");
           for (int i = 0; i < items.length(); i++) {
             JSONObject d = items.getJSONObject(i);
             String metric = d.optString("metric_type", "");
@@ -340,8 +342,8 @@ public class GreenhouseExtensionServlet extends HttpServlet {
         if (!UNITS.containsKey(metric)) throw new IllegalArgumentException("指标无效");
         String purpose = param(q, "control_purpose", "");
         if (metric.equals("control")
-            && !Set.of("ventilation", "cooling", "irrigation").contains(purpose))
-          throw new IllegalArgumentException("请选择通风、降温或灌溉用途");
+            && !Set.of("ventilation", "cooling", "irrigation", "heating").contains(purpose))
+          throw new IllegalArgumentException("请选择通风、降温、灌溉或加热用途");
         if (!metric.equals("control")) purpose = "";
         c.setAutoCommit(false);
         try {
