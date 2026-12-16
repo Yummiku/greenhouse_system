@@ -1,6 +1,8 @@
 #include "CollectorWindow.h"
 
 #include "CollectorClient.h"
+#include "AlarmMonitor.h"
+#include <QTabWidget>
 #include "CollectorConfig.h"
 #include "SampleGenerator.h"
 
@@ -86,7 +88,14 @@ void CollectorWindow::buildUi()
     resize(980, 760);
     setMinimumSize(840, 620);
 
-    auto* rootLayout = new QVBoxLayout(this);
+    auto* outer = new QVBoxLayout(this);
+    auto* tabs = new QTabWidget(this);
+    outer->addWidget(tabs);
+    auto* collection = new QWidget(tabs);
+    tabs->addTab(collection, QStringLiteral("环境采集"));
+    m_alarmMonitor = new AlarmMonitor(tabs);
+    tabs->addTab(m_alarmMonitor, QStringLiteral("采样判定与报警回执"));
+    auto* rootLayout = new QVBoxLayout(collection);
     rootLayout->setContentsMargins(12, 12, 12, 12);
     rootLayout->setSpacing(10);
 
@@ -254,6 +263,7 @@ void CollectorWindow::loadConfiguration()
         }
 
         m_config = result.config;
+        m_alarmMonitor->setGreenhouse(m_config.greenhouseId);
         updateConfigSummary();
 
         m_intervalSpin->setValue(qBound(500, m_config.uploadIntervalMs, 3600000));
@@ -278,6 +288,7 @@ void CollectorWindow::loadConfiguration()
         // 配置不可用时禁止发请求：既避免无意义的 401，也避免把错误数据写进服务端。
         // 仍把解析出的部分字段展示出来，方便对照错误列表定位问题。
         m_config = result.config;
+        m_alarmMonitor->setGreenhouse(m_config.greenhouseId);
         updateConfigSummary();
 
         m_toggleButton->setEnabled(false);
@@ -465,6 +476,7 @@ void CollectorWindow::onAttemptFailed(quint64 batchId, int attempt, int maxAttem
 
 void CollectorWindow::handleBatchFinished(const collector::BatchReport& report)
 {
+    m_alarmMonitor->showJudgements(report.judgements);
     ++m_finishedBatches;
     m_totalAccepted += static_cast<quint64>(report.accepted);
     m_totalDuplicated += static_cast<quint64>(report.duplicated);
@@ -556,4 +568,9 @@ void CollectorWindow::setConnectionState(const QString& text, const QString& col
 {
     m_stateLabel->setStyleSheet(QStringLiteral("font-weight:600;color:%1;").arg(color));
     m_stateLabel->setText(text);
+}
+
+void CollectorWindow::setBusinessSession(QNetworkAccessManager* manager, const QUrl& baseUrl)
+{
+    m_alarmMonitor->setSession(manager, baseUrl);
 }

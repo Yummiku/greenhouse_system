@@ -8,6 +8,8 @@
 
 #include <memory>
 
+class AlarmMonitor;
+class QNetworkAccessManager;
 class QLabel;
 class QPlainTextEdit;
 class QPushButton;
@@ -28,6 +30,7 @@ class CollectorWindow : public QWidget
 public:
     explicit CollectorWindow(QString configPath, QWidget* parent = nullptr);
     ~CollectorWindow() override;
+    void setBusinessSession(QNetworkAccessManager* manager, const QUrl& baseUrl);
 
 private:
     void buildUi();
@@ -49,6 +52,7 @@ private:
     void applyRunningState();
     bool configurationReady() const;
 
+    AlarmMonitor* m_alarmMonitor = nullptr;
     QString m_configPath;
     collector::CollectorConfig m_config;
     QStringList m_configProblems;

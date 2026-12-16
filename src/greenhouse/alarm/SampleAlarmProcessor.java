@@ -13,7 +13,7 @@ public interface SampleAlarmProcessor {
     Receipt processCommittedSample(long sampleId) throws SQLException;
 
     enum Outcome {
-        NORMAL, CREATED, UPDATED, RECOVERED,
+        NORMAL, CREATED, UPDATED, RECOVERED, RECOVERY_PENDING,
         NO_EFFECTIVE_RULE, INVALID_SAMPLE, OUT_OF_ORDER, HISTORICAL_SAMPLE
     }
 

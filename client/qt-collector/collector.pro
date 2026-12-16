@@ -19,6 +19,7 @@ TARGET = collector
 INCLUDEPATH += src
 
 SOURCES += \
+    src/AlarmMonitor.cpp \
     src/main.cpp \
     src/CollectorClient.cpp \
     src/CollectorConfig.cpp \
@@ -27,6 +28,7 @@ SOURCES += \
     src/SampleGenerator.cpp
 
 HEADERS += \
+    src/AlarmMonitor.h \
     src/CollectorClient.h \
     src/CollectorConfig.h \
     src/CollectorTypes.h \

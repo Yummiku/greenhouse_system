@@ -394,6 +394,7 @@ request.setAttribute("pageTitle", resourceTitle);
                                         <option value="ventilation">通风</option>
                                         <option value="cooling">降温</option>
                                         <option value="irrigation">灌溉</option>
+                                        <option value="heating">加热</option>
                                     </select></label><button id="bindDevice" class="btn blue">确认绑定</button>
                             </div>
                         </fieldset>

@@ -286,7 +286,7 @@
         else parts.push("未设置下限，该侧不限制");
         if (rule.upperBound != null) parts.push("大于" + rule.upperBound + rule.unit + "为高于上限");
         else parts.push("未设置上限，该侧不限制");
-        return parts.join("；") + "。等于已设置边界视为正常。规则启用仅供后续读取，自动报警尚待对接。";
+        return parts.join("；") + "。等于已设置边界视为正常。启用规则后，后续有效新采样参与报警判定；低温控制须另配模拟处置。";
     }
 
     async function openRule(id, edit) {

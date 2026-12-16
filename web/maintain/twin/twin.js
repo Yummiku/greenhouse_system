@@ -49,6 +49,7 @@
             const status=e.status==="processing"?"处理中":e.status==="pending"?"待确认":"状态待核对";
             const link=node("a",label+" · 事件 #"+e.id+" · "+status+" ↗","alarm-event-link");
             link.href=href;link.dataset.eventId=e.id;root.append(link);
+            if(e.metric_type==="air_temperature"&&window.TwinHeating)window.TwinHeating.attach(root,e.id);
         });
     }
     function renderAlarmOverview() {

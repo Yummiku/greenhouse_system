@@ -13,13 +13,13 @@ final class ControlQueries {
         if(action.equals("detail"))return new ControlService().detail(positive(q.getParameter("id")));
         try(var c=open()){c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);c.setReadOnly(true);c.setAutoCommit(false);try {
             if(action.equals("options")) {
-                var options=rows(c,"SELECT g.id greenhouse_id,g.greenhouse_code,g.name greenhouse_name,d.id device_pk,d.device_id device_code,d.device_name,b.control_purpose FROM greenhouse_device_binding b JOIN greenhouse_file g ON g.id=b.greenhouse_id JOIN device_file d ON d.id=b.device_pk WHERE g.is_deleted=0 AND g.status='enabled' AND d.device_type='control' AND b.metric_type='control' AND b.control_purpose IN ('ventilation','cooling','irrigation') ORDER BY g.name,d.id");c.commit();return options;
+                var options=rows(c,"SELECT g.id greenhouse_id,g.greenhouse_code,g.name greenhouse_name,d.id device_pk,d.device_id device_code,d.device_name,b.control_purpose FROM greenhouse_device_binding b JOIN greenhouse_file g ON g.id=b.greenhouse_id JOIN device_file d ON d.id=b.device_pk WHERE g.is_deleted=0 AND g.status='enabled' AND d.device_type='control' AND b.metric_type='control' AND b.control_purpose IN ('ventilation','cooling','irrigation','heating') ORDER BY g.name,d.id");c.commit();return options;
             }
             if(!Set.of("list","stats","report").contains(action))throw new IllegalArgumentException("不支持的查询");
             StringBuilder where=new StringBuilder(" WHERE 1=1");List<Object> args=new ArrayList<>();
             for(String field:List.of("greenhouse_id","device_pk")){String v=q.getParameter(field);if(v!=null&&!v.isBlank()){where.append(" AND ").append(field).append("=?");args.add(positive(v));}}
             String state=q.getParameter("state");if(state!=null&&!state.isBlank()){if(!STATES.contains(state))throw new IllegalArgumentException("状态无效");where.append(" AND state=?");args.add(state);}
-            String source=q.getParameter("source");if(source!=null&&!source.isBlank()){if(!source.equals("manual"))throw new IllegalArgumentException("本模块仅支持人工指令");where.append(" AND source=?");args.add(source);}
+            String source=q.getParameter("source");if(source!=null&&!source.isBlank()){if(!Set.of("manual","automatic").contains(source))throw new IllegalArgumentException("指令来源无效");where.append(" AND source=?");args.add(source);}
             try {
                 String a=q.getParameter("start"),b=q.getParameter("end");LocalDate start=a==null||a.isBlank()?null:LocalDate.parse(a),end=b==null||b.isBlank()?null:LocalDate.parse(b);
                 if(start!=null&&end!=null&&start.isAfter(end))throw new IllegalArgumentException("起日不能晚于止日");

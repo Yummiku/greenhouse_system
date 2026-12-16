@@ -61,6 +61,8 @@ module.exports = {
     get: data => request('/api/mini/greenhouses', data),
     notices: data => request('/api/mini/work-notices', data),
     login,
+    alarm: (action,data={}) => request('/api/week08/auth',{...data,action}).then(r=>r.data),
+    logout: () => wx.removeStorageSync('greenhouse_wx_token'),
     bind: text => request('/api/week08/auth', {
         action: 'bind_user',
         bind_text: text

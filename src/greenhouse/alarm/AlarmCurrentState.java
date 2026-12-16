@@ -50,7 +50,7 @@ public final class AlarmCurrentState {
         if(task==null){state(d,"NOT_EVALUATED","采样尚无判定任务，不能认定正常");return;}
         if(!text(task,"state").equals("done")){state(d,text(task,"state").equals("failed")?"FAILED":"PENDING","采样判定未完成，请查看判定任务");return;}
         String outcome=text(task,"outcome");
-        if(!Set.of("NORMAL","CREATED","UPDATED","RECOVERED").contains(outcome)){state(d,outcome,"该样本未形成当前有效判定，不显示为正常");return;}
+        if(!Set.of("NORMAL","CREATED","UPDATED","RECOVERED","RECOVERY_PENDING").contains(outcome)){state(d,outcome,"该样本未形成当前有效判定，不显示为正常");return;}
         // Existing task results are evidence, never recalculate an old sample with today's rule.
         int seconds=300;try{seconds=Integer.parseInt(LocalSettings.get("greenhouse.alarm.staleSeconds","GH_ALARM_STALE_SECONDS","300"));}catch(NumberFormatException ignored){}
         seconds=Math.max(1,seconds);d.put("stale_after_seconds",seconds);

@@ -15,6 +15,8 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Network)
 qt_standard_project_setup()
 
 qt_add_executable(w12_qt
+    src/AlarmMonitor.h
+    src/AlarmMonitor.cpp
     src/main.cpp
     src/CollectorTypes.h
     src/CollectorTypes.cpp

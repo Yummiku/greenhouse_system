@@ -69,6 +69,7 @@ bool parseIngestResponse(const QByteArray& body, IngestResponse* response,
 
     response->resultCode = resultCodeValue.toInt();
     response->resultMsg = root.value(QStringLiteral("result_msg")).toString();
+    response->judgements = data.value(QStringLiteral("items")).toArray();
     response->accepted = data.value(QStringLiteral("accepted")).toInt();
     response->duplicated = data.value(QStringLiteral("duplicated")).toInt();
 
@@ -265,6 +266,7 @@ void CollectorClient::onReplyFinished()
         return;
     }
 
+    report.judgements = response.judgements;
     report.accepted = response.accepted;
     report.duplicated = response.duplicated;
     report.rejected = response.rejected;

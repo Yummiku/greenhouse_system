@@ -248,7 +248,7 @@ public class GreenhouseExtensionServlet extends HttpServlet {
         if (!UNITS.containsKey(metric)) throw new IllegalArgumentException("指标无效");
         String purpose = param(q, "control_purpose", "");
         if (metric.equals("control")
-            && !Set.of("ventilation", "cooling", "irrigation").contains(purpose))
+            && !Set.of("ventilation", "cooling", "irrigation", "heating").contains(purpose))
           throw new IllegalArgumentException("请选择通风、降温或灌溉用途");
         if (!metric.equals("control")) purpose = "";
         c.setAutoCommit(false);

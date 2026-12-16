@@ -7,6 +7,7 @@
 #include <QDateTime>
 #include <QMetaType>
 #include <QString>
+#include <QJsonArray>
 #include <QVector>
 
 #include <optional>
@@ -67,6 +68,7 @@ struct Rejection {
 
 // 服务端一次 ingest 响应中我们关心的字段。
 struct IngestResponse {
+    QJsonArray judgements;
     int resultCode = 0;
     QString resultMsg;
     int accepted = 0;
@@ -76,6 +78,7 @@ struct IngestResponse {
 
 // 一批采样的最终结果（成功，或重试耗尽 / 不可重试之后的失败）。
 struct BatchReport {
+    QJsonArray judgements;
     quint64 batchId = 0;  // 客户端本地批次号，仅用于界面和日志关联
     int sampleCount = 0;
     int attempts = 0;

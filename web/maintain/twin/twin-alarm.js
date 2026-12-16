@@ -6,6 +6,7 @@
         STALE: ["数据陈旧", "warning"], NO_EFFECTIVE_RULE: ["无有效规则", "muted"],
         NO_DATA: ["暂无可判定采样", "muted"], PENDING: ["等待判定", "warning"],
         FAILED: ["判定失败", "danger"], NOT_EVALUATED: ["尚未判定", "warning"],
+        RECOVERY_PENDING: ["恢复采样待核对停止回执", "warning"],
         UNBOUND: ["未绑定大棚", "warning"], INVALID_ASSOCIATION: ["归属无效", "warning"],
         NOT_SAMPLING_DEVICE: ["非采样设备", "muted"], NEEDS_NEW_SAMPLE: ["等待新样本", "warning"],
         OUT_OF_ORDER: ["乱序样本，未作当前判定", "warning"],

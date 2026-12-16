@@ -1,6 +1,7 @@
 package greenhouse.alarm;
 
 import greenhouse.threshold.ThresholdBounds;
+import greenhouse.control.HeatingService;
 import java.math.BigDecimal;
 import java.sql.*;
 import java.time.*;
@@ -101,7 +102,9 @@ public final class JdbcSampleAlarmProcessor implements SampleAlarmProcessor {
                     String classification=limits.classify(sample.value());
                     if(classification.equals("正常")) {
                         if(event==null)outcome=Outcome.NORMAL;
-                        else {
+                        else if(!HeatingService.onNormal(c,event,sampleId,number(effective,"id"))) {
+                            outcome=Outcome.RECOVERY_PENDING;
+                        }else {
                             update(c,"""
                                 UPDATE alarm_event SET status='closed',invalid_reason=NULL,closed_name='系统',closed_at=?,
                                 close_reason='normal',close_note='后续有效采样恢复正常',recovery_sample_id=?,recovery_value=?,recovery_time=?,
@@ -139,6 +142,7 @@ public final class JdbcSampleAlarmProcessor implements SampleAlarmProcessor {
                         }
                     }
                 }
+                if(event!=null&&(outcome==Outcome.CREATED||outcome==Outcome.UPDATED))HeatingService.onAbnormal(c,event);
                 update(c,"UPDATE alarm_stream SET watermark_time=?,watermark_sample_id=? WHERE greenhouse_id=? AND metric_type=?",sample.sampleTime(),sampleId,house,metric);
                 var result=complete(c,sampleId,outcome,event);c.commit();return result;
             }catch(SQLException|RuntimeException e) {

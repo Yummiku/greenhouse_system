@@ -12,10 +12,14 @@ import static greenhouse.control.ControlDatabase.*;
 
 @WebServlet("/api/control")
 public final class ControlServlet extends HttpServlet {
-    private static final Set<String> WRITES=Set.of("create","update","cancel","dispatch","receipt");
+    private static final Set<String> WRITES=Set.of("create","update","cancel","dispatch","receipt","heat_config","heat_start","heat_release");
     @Override protected void doGet(HttpServletRequest q,HttpServletResponse p)throws IOException{run(q,p);}
     @Override protected void doPost(HttpServletRequest q,HttpServletResponse p)throws IOException{run(q,p);}
-    public static Object read(HttpServletRequest q,String action)throws SQLException{return ControlQueries.read(q,action);}
+    public static Object read(HttpServletRequest q,String action)throws SQLException{
+        if(action.equals("heating"))return HeatingService.detail(positive(q.getParameter("event_id")));
+        if(action.equals("heat_configs"))return HeatingService.configs();
+        return ControlQueries.read(q,action);
+    }
     private void run(HttpServletRequest q,HttpServletResponse p)throws IOException {
         q.setCharacterEncoding("UTF-8");p.setContentType("application/json;charset=UTF-8");p.setHeader("Cache-Control","no-store");
         var session=q.getSession(false);Object value=session==null?null:session.getAttribute("loginUser");
@@ -28,7 +32,13 @@ public final class ControlServlet extends HttpServlet {
             if(write) {
                 long actorId=positive(String.valueOf(actor.get("id")));ControlService service=new ControlService();Map<String,Object> result;
                 int seconds=60;try{if(q.getParameter("timeout_seconds")!=null)seconds=Integer.parseInt(q.getParameter("timeout_seconds"));}catch(NumberFormatException e){throw new IllegalArgumentException("超时秒数无效");}
-                if(action.equals("create")) {
+                if(action.equals("heat_config")) {
+                    HeatingService.configure(actorId,positive(q.getParameter("rule_id")),positive(q.getParameter("device_pk")),q.getParameter("disposition_mode"),q.getParameter("release_mode"),seconds,!"0".equals(q.getParameter("enabled")));
+                    result=Map.of("id",q.getParameter("rule_id"),"duplicate",false);
+                }else if(action.equals("heat_start")||action.equals("heat_release")) {
+                    if(!"yes".equals(q.getParameter("confirmed")))throw new IllegalArgumentException("请明确确认本次模拟处置");
+                    result=HeatingService.operate(actorId,positive(q.getParameter("event_id")),action);
+                }else if(action.equals("create")) {
                     if(!"simulated".equals(q.getParameter("execution_mode")))throw new IllegalArgumentException("当前无真实执行器，仅支持明确标识的模拟指令");
                     result=service.create(actorId,positive(q.getParameter("greenhouse_id")),positive(q.getParameter("device_pk")),q.getParameter("command_action"),seconds,q.getParameter("requestKey"),q.getParameter("note"));
                 }else result=service.change(actorId,positive(q.getParameter("id")),positive(q.getParameter("version")),action,q.getParameter(action.equals("receipt")?"receipt_result":"command_action"),seconds,q.getParameter("requestKey"),q.getParameter("note"));
