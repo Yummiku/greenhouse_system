@@ -293,6 +293,10 @@ try {
             $key = $null
             foreach ($k in $metricTypes.Keys) { if ($metricTypes[$k] -eq $type) { $key = $k } }
             if (-not $key) { continue }
+            # 停用或不一致的任务，历史补采也不做，等重新启用后再补
+            $isEnabled = $false
+            foreach ($et in ($anyEnabled | Where-Object { $_.configOk })) { if ($et.key -eq $key) { $isEnabled = $true } }
+            if (-not $isEnabled) { continue }
             $cfgPath = Join-Path $tools ('external-fetch-' + $key + '.local.json')
             if (-not (Test-Path -LiteralPath $cfgPath)) { continue }
             $startedDb = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
