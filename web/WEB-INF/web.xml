@@ -37,7 +37,7 @@
 		<url-pattern>/user_center_servlet_action</url-pattern>
 	</servlet-mapping>
 
-  
+
     <!-- 第6、7、8题：待办事项统计、导出、打印报表 -->
 	<servlet>
 		<servlet-name>todo_report_servlet_action</servlet-name>
@@ -234,23 +234,7 @@
 		<servlet-name>DashboardServlet</servlet-name>
 		<url-pattern>/api/dashboard</url-pattern>
 	</servlet-mapping>
-	<!-- weather module (week 15, tangxinyu) -->
-	<servlet>
-		<servlet-name>WeatherServlet</servlet-name>
-		<servlet-class>greenhouse.weather.WeatherServlet</servlet-class>
-	</servlet>
-	<servlet-mapping>
-		<servlet-name>WeatherServlet</servlet-name>
-		<url-pattern>/api/weather</url-pattern>
-	</servlet-mapping>
-	<!-- collector task module (week 15, tangxinyu) -->
-	<servlet>
-		<servlet-name>CollectorTaskServlet</servlet-name>
-		<servlet-class>greenhouse.collector.CollectorTaskServlet</servlet-class>
-	</servlet>
-	<servlet-mapping>
-		<servlet-name>CollectorTaskServlet</servlet-name>
-		<url-pattern>/api/collector</url-pattern>
-	</servlet-mapping>
+
+
 
 </web-app>
