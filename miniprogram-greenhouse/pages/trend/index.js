@@ -18,7 +18,9 @@ Page({
         this.setData({
             greenhouseId: Number(options.greenhouse_id || 0),
             metricType: options.metric_type || 'air_temperature',
-            name: decodeURIComponent(options.name || '指标')
+            name: decodeURIComponent(options.name || '指标'),
+            devicePk: options.device_pk ? Number(options.device_pk) : 0,
+            hours: options.hours ? Number(options.hours) : 24
         });
         this.load();
     },
@@ -34,12 +36,14 @@ Page({
         }
         this.setData({ loading: true, error: '' });
         try {
-            const r = await api.env({
+            const q = {
                 action: 'trend',
                 greenhouse_id: this.data.greenhouseId,
                 metric_type: this.data.metricType,
                 hours: this.data.hours
-            });
+            };
+            if (this.data.devicePk) { q.device_pk = this.data.devicePk; }
+            const r = await api.env(q);
             const points = r.data.points || [];
             if (!points.length) {
                 this.setData({ points: [], bars: [], min: '', max: '', error: '该时间段暂无数据', loading: false });

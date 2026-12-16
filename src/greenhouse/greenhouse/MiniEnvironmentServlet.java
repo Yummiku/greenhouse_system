@@ -123,6 +123,14 @@ public class MiniEnvironmentServlet extends HttpServlet {
                 if (q.getParameter("metric_type") != null && !q.getParameter("metric_type").isBlank()) {
                     f.metricType(q.getParameter("metric_type").trim());
                 }
+                if (q.getParameter("device_pk") != null && !q.getParameter("device_pk").isBlank()) {
+                    f.devicePk((int) number(q.getParameter("device_pk"), 0));
+                }
+                int listHours = (int) number(q.getParameter("hours"), 0);
+                if (listHours > 0) {
+                    f.from(new Timestamp(System.currentTimeMillis()
+                            - Math.min(listHours, 720) * 3600_000L));
+                }
                 int page = (int) Math.max(1, number(q.getParameter("page"), 1));
                 int size = (int) Math.min(50, Math.max(1, number(q.getParameter("size"), 10)));
                 String sort = param(q, "sort", "sample_time");
@@ -138,11 +146,37 @@ public class MiniEnvironmentServlet extends HttpServlet {
                 if (q.getParameter("metric_type") != null && !q.getParameter("metric_type").isBlank()) {
                     f.metricType(q.getParameter("metric_type").trim());
                 }
+                if (q.getParameter("device_pk") != null && !q.getParameter("device_pk").isBlank()) {
+                    f.devicePk((int) number(q.getParameter("device_pk"), 0));
+                }
                 int hours = (int) Math.min(168, Math.max(1, number(q.getParameter("hours"), 24)));
                 f.from(new Timestamp(System.currentTimeMillis() - hours * 3600_000L));
                 reply(p, 200, "成功", new JSONObject()
                         .put("hours", hours)
                         .put("points", dao.trend(c, f, 240)));
+            }
+            case "devices" -> {
+                JSONArray items = new JSONArray();
+                try (PreparedStatement s = c.prepareStatement(
+                        "SELECT b.device_pk, b.metric_type, b.unit, b.control_purpose, d.device_id, d.device_name, "
+                                + "d.device_type FROM greenhouse_device_binding b "
+                                + "LEFT JOIN device_file d ON d.id=b.device_pk "
+                                + "WHERE b.greenhouse_id=? AND b.metric_type<>'control' ORDER BY b.device_pk")) {
+                    s.setLong(1, greenhouseId);
+                    try (ResultSet r = s.executeQuery()) {
+                        while (r.next()) {
+                            items.put(new JSONObject()
+                                    .put("device_pk", r.getInt("device_pk"))
+                                    .put("metric_type", r.getString("metric_type"))
+                                    .put("unit", r.getString("unit"))
+                                    .put("control_purpose", r.getString("control_purpose"))
+                                    .put("device_code", r.getString("device_id"))
+                                    .put("device_name", r.getString("device_name"))
+                                    .put("device_type", r.getString("device_type")));
+                        }
+                    }
+                }
+                reply(p, 200, "成功", new JSONObject().put("items", items));
             }
             default -> reply(p, 400, "未知操作", null);
         }

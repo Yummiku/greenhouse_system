@@ -92,6 +92,7 @@ public class WeatherServlet extends HttpServlet {
                 case "manual-list" -> reply(p, 200, "成功", manualList(c, q));
                 case "manual-test" -> reply(p, 200, "已保存", manualTest(c, q, user));
                 case "current" -> reply(p, 200, "成功", currentByLocation(c, q));
+                case "location-history" -> reply(p, 200, "成功", locationHistory(c, q));
                 default -> reply(p, 400, "未知操作", null);
             }
         } catch (IllegalArgumentException e) {
@@ -171,9 +172,11 @@ public class WeatherServlet extends HttpServlet {
         }
         // 15 分钟内直接返回缓存，不再打外部接口
         if (fresh && cached != null && cached.opt("temperature") != null) {
+            String cachedName = cached.optString("region_name", city);
             return cached.put("cache_used", true).put("manual", manual)
                     .put("fetched_at", str(fetched)).put("ttl_minutes", 15)
-                    .put("region_name", cached.optString("region_name", city))
+                    .put("region_name", cachedName)
+                    .put("region_id", regionIdByName(c, cachedName))
                     .put("error_message", JSONObject.NULL);
         }
 
@@ -213,7 +216,23 @@ public class WeatherServlet extends HttpServlet {
                 s.setInt(10, manual ? 1 : 0);
                 s.executeUpdate();
             }
-            return new JSONObject().put("region_name", regionName).put("temperature", t).put("humidity", h)
+            try (PreparedStatement s = c.prepareStatement(
+                    "INSERT INTO weather_location_history (cache_key, region_name, observed_at, temperature, humidity, "
+                            + "weather_text, wind, fetched_at, source) VALUES (?,?,?,?,?,?,?,?,'api') "
+                            + "ON DUPLICATE KEY UPDATE temperature=VALUES(temperature), humidity=VALUES(humidity), "
+                            + "weather_text=VALUES(weather_text), wind=VALUES(wind), fetched_at=VALUES(fetched_at)")) {
+                s.setString(1, key);
+                s.setString(2, regionName);
+                s.setTimestamp(3, observed);
+                s.setBigDecimal(4, t);
+                s.setBigDecimal(5, h);
+                s.setString(6, got.optString("text", "—"));
+                s.setString(7, got.optString("wind", "—"));
+                s.setTimestamp(8, now);
+                s.executeUpdate();
+            }
+            return new JSONObject().put("region_name", regionName).put("region_id", regionIdByName(c, regionName))
+                    .put("temperature", t).put("humidity", h)
                     .put("weather_text", got.optString("text", "—")).put("wind", got.optString("wind", "—"))
                     .put("observed_at", TIME.format(observed.toLocalDateTime()))
                     .put("fetched_at", TIME.format(now.toLocalDateTime()))
@@ -236,16 +255,79 @@ public class WeatherServlet extends HttpServlet {
             s.executeUpdate();
         }
         if (cached != null && cached.opt("temperature") != null) {
+            String cachedName = cached.optString("region_name", regionName);
             return cached.put("cache_used", true).put("manual", manual)
                     .put("fetched_at", str(fetched)).put("ttl_minutes", 15)
+                    .put("region_id", regionIdByName(c, cachedName))
                     .put("error_message", error);
         }
-        return new JSONObject().put("region_name", regionName).put("temperature", JSONObject.NULL)
+        return new JSONObject().put("region_name", regionName).put("region_id", regionIdByName(c, regionName))
+                .put("temperature", JSONObject.NULL)
                 .put("humidity", JSONObject.NULL).put("weather_text", JSONObject.NULL).put("wind", JSONObject.NULL)
                 .put("observed_at", JSONObject.NULL).put("fetched_at", JSONObject.NULL)
                 .put("last_success_at", JSONObject.NULL).put("source", "api").put("cache_used", false)
                 .put("manual", manual).put("ttl_minutes", 15).put("unavailable", true)
                 .put("error_message", error);
+    }
+
+    /** 已配置地区的中文名 → id；没匹配到返回 null。 */
+    private Long regionIdByName(Connection c, String name) throws SQLException {
+        if (name == null || name.isBlank()) return null;
+        try (PreparedStatement s = c.prepareStatement(
+                "SELECT id FROM weather_region WHERE region_name=? ORDER BY enabled DESC, id LIMIT 1")) {
+            s.setString(1, name);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next() ? r.getLong(1) : null;
+            }
+        }
+    }
+
+    /** 按位置查历史：坐标/城市 → 与 current 同一缓存键；默认近 24 小时。 */
+    private JSONObject locationHistory(Connection c, HttpServletRequest q) throws Exception {
+        String lat = param(q, "lat", "").trim(), lon = param(q, "lon", "").trim();
+        String city = param(q, "city", "").trim();
+        if (city.isEmpty() && (lat.isEmpty() || lon.isEmpty())) {
+            throw new IllegalArgumentException("请提供坐标（lat、lon）或手选城市（city）");
+        }
+        String key;
+        if (city.isEmpty()) {
+            try {
+                double dlat = Double.parseDouble(lat), dlon = Double.parseDouble(lon);
+                if (dlat < -90 || dlat > 90 || dlon < -180 || dlon > 180) throw new IllegalArgumentException("坐标超出范围");
+                key = String.format(java.util.Locale.ROOT, "geo:%.2f,%.2f", dlat, dlon);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("坐标格式不正确");
+            }
+        } else {
+            key = "city:" + city.toLowerCase();
+        }
+        if (key.length() > 64) key = key.substring(0, 64);
+        int hours = (int) Math.min(720, Math.max(1, longParam(q, "hours", 24)));
+        Timestamp from = new Timestamp(System.currentTimeMillis() - hours * 3600_000L);
+        JSONArray items = new JSONArray();
+        String regionName = null;
+        try (PreparedStatement s = c.prepareStatement(
+                "SELECT region_name, observed_at, temperature, humidity, weather_text, wind, fetched_at, source "
+                        + "FROM weather_location_history WHERE cache_key=? AND observed_at>=? "
+                        + "ORDER BY observed_at DESC LIMIT 200")) {
+            s.setString(1, key);
+            s.setTimestamp(2, from);
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    regionName = r.getString("region_name");
+                    items.put(new JSONObject()
+                            .put("observed_at", str(r.getTimestamp("observed_at")))
+                            .put("temperature", r.getBigDecimal("temperature"))
+                            .put("humidity", r.getBigDecimal("humidity"))
+                            .put("weather_text", r.getString("weather_text"))
+                            .put("wind", r.getString("wind"))
+                            .put("fetched_at", str(r.getTimestamp("fetched_at")))
+                            .put("source", r.getString("source")));
+                }
+            }
+        }
+        return new JSONObject().put("region_name", regionName).put("region_id", regionIdByName(c, regionName))
+                .put("hours", hours).put("items", items);
     }
 
     private JSONObject callApiBody(String url) throws Exception {

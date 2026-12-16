@@ -15,6 +15,11 @@ Page({
         metrics: METRICS,
         metricIndex: 0,
         total: 0,
+        devices: [],
+        deviceIndex: 0,
+        hourOptions: [0, 1, 6, 24, 72, 168],
+        hourLabels: ['全部', '近1小时', '近6小时', '近24小时', '近3天', '近7天'],
+        hourIndex: 0,
         cards: [],
         items: [],
         loading: false,
@@ -25,6 +30,7 @@ Page({
         const id = Number(options.greenhouse_id || options.id || 0);
         this.setData({ greenhouseId: id, greenhouseName: decodeURIComponent(options.name || '') });
         this.loadLatest();
+        this.loadDevices();
     },
 
     onPullDownRefresh() {
@@ -38,6 +44,31 @@ Page({
     onMetricChange(e) {
         this.setData({ metricIndex: Number(e.detail.value) });
         this.loadList();
+    },
+
+    onDeviceChange(e) {
+        this.setData({ deviceIndex: Number(e.detail.value) });
+        this.loadList();
+    },
+
+    onHourChange(e) {
+        this.setData({ hourIndex: Number(e.detail.value) });
+        this.loadList();
+    },
+
+    async loadDevices() {
+        if (!this.data.greenhouseId) { return; }
+        try {
+            const r = await api.env({ action: 'devices', greenhouse_id: this.data.greenhouseId });
+            const devices = (r.data.items || []).map(d => ({
+                device_pk: d.device_pk,
+                label: (d.device_name || d.device_code || ('设备' + d.device_pk)) + ' · ' + (d.metric_type || '')
+            }));
+            this.setData({ devices });
+        } catch (e) {
+            // 设备列表失败不阻断页面，仍可按棚查询
+            this.setData({ devices: [] });
+        }
     },
 
     refresh() {
@@ -76,7 +107,7 @@ Page({
         if (!this.data.greenhouseId) { return; }
         const metric = METRICS[this.data.metricIndex];
         try {
-            const r = await api.env({
+            const query = {
                 action: 'list',
                 greenhouse_id: this.data.greenhouseId,
                 metric_type: metric.code,
@@ -84,7 +115,12 @@ Page({
                 size: 10,
                 sort: 'sample_time',
                 dir: 'desc'
-            });
+            };
+            const dev = this.data.devices[this.data.deviceIndex - 1];
+            if (dev) { query.device_pk = dev.device_pk; }
+            const hours = this.data.hourOptions[this.data.hourIndex];
+            if (hours > 0) { query.hours = hours; }
+            const r = await api.env(query);
             const items = (r.data.items || []).map(i => ({
                 sample_time: i.sample_time,
                 value: i.value,
@@ -103,10 +139,14 @@ Page({
 
     goTrend() {
         const metric = METRICS[this.data.metricIndex];
+        const dev = this.data.devices[this.data.deviceIndex - 1];
+        const hours = this.data.hourOptions[this.data.hourIndex];
         wx.navigateTo({
             url: '/pages/trend/index?greenhouse_id=' + this.data.greenhouseId +
                 '&metric_type=' + metric.code +
-                '&name=' + encodeURIComponent(metric.name)
+                '&name=' + encodeURIComponent(metric.name) +
+                (dev ? '&device_pk=' + dev.device_pk : '') +
+                (hours > 0 ? '&hours=' + hours : '')
         });
     }
 });
