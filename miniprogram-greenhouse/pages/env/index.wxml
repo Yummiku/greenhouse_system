@@ -23,6 +23,7 @@
     <view class="line-left">
       <text>{{item.label}}</text>
       <text class="muted small" wx:if="{{item.sample_time}}">采样 {{item.sample_time}}</text>
+      <text class="muted small" wx:if="{{item.source}}"> · {{item.source === 'real' ? '实采' : (item.source === 'manual' ? '人工' : '模拟')}}</text>
     </view>
     <view class="line-right">
       <text wx:if="{{item.value === null}}" class="muted">暂无数据</text>
@@ -35,10 +36,13 @@
 </view>
 
 <view class="card">
-  <view class="title">最近记录</view>
+  <view class="title">最近记录<text class="muted small" wx:if="{{total}}">（共 {{total}} 条）</text></view>
   <view wx:if="{{items.length === 0}}" class="muted">暂无记录</view>
   <view class="line" wx:for="{{items}}" wx:key="sample_time">
-    <text>{{item.sample_time}}</text>
+    <view class="line-left">
+      <text>{{item.sample_time}}</text>
+      <text class="muted small"> · {{item.source === 'real' ? '实采' : (item.source === 'manual' ? '人工' : '模拟')}}</text>
+    </view>
     <text>{{item.value}}{{item.unit}}</text>
   </view>
 </view>

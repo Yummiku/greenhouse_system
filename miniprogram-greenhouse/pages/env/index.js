@@ -14,6 +14,7 @@ Page({
         greenhouseName: '',
         metrics: METRICS,
         metricIndex: 0,
+        total: 0,
         cards: [],
         items: [],
         loading: false,
@@ -21,7 +22,7 @@ Page({
     },
 
     onLoad(options) {
-        const id = Number(options.id || 0);
+        const id = Number(options.greenhouse_id || options.id || 0);
         this.setData({ greenhouseId: id, greenhouseName: decodeURIComponent(options.name || '') });
         this.loadLatest();
     },
@@ -60,7 +61,9 @@ Page({
                 unit: c.unit || '',
                 stale: !!c.stale,
                 sample_time: c.has_data ? c.sample.sample_time : '',
-                received_at: c.has_data ? c.sample.received_at : ''
+                received_at: c.has_data ? c.sample.received_at : '',
+                source: c.has_data ? (c.sample.source || '') : '',
+                device: c.has_data ? (c.sample.device_name || '') : ''
             }));
             this.setData({ cards, loading: false });
         } catch (e) {
@@ -88,7 +91,11 @@ Page({
                 unit: i.unit,
                 source: i.source
             }));
-            this.setData({ items, error: items.length ? '' : '该指标暂无数据' });
+            this.setData({
+                items,
+                total: r.data.total || items.length,
+                error: items.length ? '' : '该指标暂无数据'
+            });
         } catch (e) {
             this.setData({ error: e.message, items: [] });
         }
